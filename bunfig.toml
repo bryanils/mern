@@ -1,0 +1,3 @@
+[install]
+# challenge/ and tests/ use packages declared by apps/api, so keep one shared node_modules.
+linker = "hoisted"

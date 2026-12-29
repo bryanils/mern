@@ -1,0 +1,33 @@
+{
+  "name": "mini-fiber",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "node tools/dev.mjs",
+    "challenge": "node tools/dev.mjs --challenge",
+    "db": "node --import tsx apps/api/scripts/dev-db.ts",
+    "lesson1": "node --import tsx lessons/lesson1.ts",
+    "mongo": "node --import tsx lessons/mongo.ts",
+    "play": "node --import tsx apps/api/scripts/playground.ts",
+    "api": "node node_modules/tsx/dist/cli.mjs watch apps/api/src/server.ts",
+    "web": "cd apps/web && bun run dev",
+    "test": "node node_modules/vitest/vitest.mjs run",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p apps/web",
+    "challenge:test": "node tools/challenge-test.mjs",
+    "challenge:reset": "node tools/make-challenge.mjs"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/supertest": "^7.2.1",
+    "mongodb-memory-server": "^12.1.0",
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // Runs whichever TypeScript file is open, such as lessons/lesson1.ts.
+      "name": "Debug this file",
+      "type": "node",
+      "request": "launch",
+      "program": "${file}",
+      "runtimeArgs": ["--import", "tsx"],
+      "cwd": "${workspaceFolder}",
+      "console": "internalConsole",
+      "outputCapture": "std",
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
+    },
+    {
+      // Runs one ticket's test against the broken API. It uses its own temporary database.
+      "name": "Debug a challenge ticket",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/node_modules/vitest/vitest.mjs",
+      "args": ["run", "--testTimeout=0", "-t", "ticket ${input:ticket}:"],
+      "env": { "TARGET": "challenge" },
+      "cwd": "${workspaceFolder}",
+      "console": "internalConsole",
+      "outputCapture": "std",
+      "autoAttachChildProcesses": true,
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
+    }
+  ],
+  "inputs": [
+    { "id": "ticket", "type": "promptString", "description": "Ticket number (1 to 9)", "default": "1" }
+  ]
+}
