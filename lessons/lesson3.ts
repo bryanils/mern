@@ -42,31 +42,59 @@ async function pageThree(agencyId: Id): Promise<any> {
 // 3. The one active account with the largest balance. Return the account
 //    itself, not a list.
 async function biggestActive(agencyId: Id): Promise<any> {
-  return null;
+  const rec = await Account.findOne({
+    agencyId,
+    status: "active",
+  })
+    .sort({ balanceCents: -1 })
+    .lean();
+
+  return rec;
 }
 
 // 4. How many accounts owe more than $2,000? Return the number. Let
 //    Mongo do the counting.
 async function countOwing(agencyId: Id): Promise<any> {
-  return null;
+  const recs = await Account.find({
+    agencyId,
+    balanceCents: { $gt: 200000 },
+  }).countDocuments();
+  return recs;
 }
 
 // 5. Does any delinquent account owe more than $4,400? Return true or
 //    false.
 async function anyHuge(agencyId: Id): Promise<any> {
-  return null;
+  const rec =
+    (await Account.exists({
+      agencyId,
+      status: "delinquent",
+      balanceCents: { $gt: 440000 },
+    }).lean()) !== null;
+  return rec;
 }
 
 // 6. Every different first name in this agency, each one once, from A to
 //    Z. Return a list of strings.
 async function firstNames(agencyId: Id): Promise<any> {
-  return null;
+  const names = await Consumer.find({
+    agencyId,
+  }).distinct("firstName");
+
+  const sorted = names.sort();
+  return sorted;
 }
 
 // 7. The full names of everyone with the last name Reyes, from A to Z.
 //    Return a list of strings, like "Ana Reyes".
 async function reyesNames(agencyId: Id): Promise<any> {
-  return null;
+  const names = await Consumer.find({
+    agencyId,
+    lastName: "Reyes",
+  }).select("firstName lastName -_id");
+  const sorted = names.map((x) => `${x.firstName} ${x.lastName}`).sort();
+  console.log(sorted);
+  return sorted;
 }
 
 // 8. What do all the delinquent accounts owe together? Load them, add
