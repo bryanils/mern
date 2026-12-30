@@ -3,6 +3,7 @@ import { hashApiKey } from '../src/middleware/auth';
 import { ACCOUNT_STATUSES, Account, Activity, Agency, Consumer, Payment } from '../src/models';
 
 const FIRST = ['Ana', 'Marcus', 'Priya', 'Dev', 'Lena', 'Omar', 'Grace', 'Theo'];
+const MIDDLE = ['Lee', 'Rose', 'James'];
 const LAST = ['Reyes', 'Cole', 'Shah', 'Novak', 'Brooks', 'Haddad', 'Kim', 'Lund'];
 
 // Two tenants with the same shape of data. Keys are for local use only.
@@ -17,6 +18,8 @@ export async function seed(accountsPerAgency = 200) {
       Array.from({ length: accountsPerAgency / 2 }, (_, i) => ({
         agencyId,
         firstName: FIRST[i % FIRST.length]!,
+        // Only every third consumer has the field at all.
+        ...(i % 3 === 0 && { middleName: MIDDLE[(i / 3) % MIDDLE.length]! }),
         lastName: LAST[(i * 3 + Math.floor(i / 8)) % LAST.length]!,
         phones: [
           { number: `555-01${String(i % 100).padStart(2, '0')}`, type: 'mobile', consent: i % 3 === 0 },

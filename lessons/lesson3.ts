@@ -1,0 +1,108 @@
+// Lesson 3: using what comes back. Replace each `return null`, save,
+// then run: bun lesson3
+// New here: one thing instead of a list, counting, paging, sorting by
+// two fields, and working with results in JavaScript.
+// From now on, return plain objects, not Mongoose documents. The checker
+// fails you if you don't.
+// Stuck? Look in docs/MONGO.md under Find, Shape results and Count.
+import type { Types } from "mongoose";
+import { Account, Consumer } from "../apps/api/src/models";
+import { runLesson } from "./check";
+
+type Id = Types.ObjectId;
+
+// 1. Active accounts that owe at least $3,000, soonest due date first.
+//    When two are due on the same day, the bigger balance comes first.
+async function dueFirst(agencyId: Id): Promise<any> {
+  const recs = await Account.find({
+    agencyId,
+    status: "active",
+    balanceCents: {$gte: 300000},
+  })
+  .sort({dueDate: 1, balanceCents: -1})
+  .lean();
+  return recs;
+}
+
+// 2. Page 3 of the delinquent accounts, sorted by account number, with
+//    10 on each page. Return only accountNumber, without _id.
+async function pageThree(agencyId: Id): Promise<any> {
+  const recs = await Account.find({
+    agencyId,
+    status:  "delinquent"
+  })
+  .select("accountNumber -_id")
+  .sort({accountNumber: 1})
+  .skip(20)
+  .limit(10)
+  .lean();
+  return recs;
+}
+
+// 3. The one active account with the largest balance. Return the account
+//    itself, not a list.
+async function biggestActive(agencyId: Id): Promise<any> {
+  return null;
+}
+
+// 4. How many accounts owe more than $2,000? Return the number. Let
+//    Mongo do the counting.
+async function countOwing(agencyId: Id): Promise<any> {
+  return null;
+}
+
+// 5. Does any delinquent account owe more than $4,400? Return true or
+//    false.
+async function anyHuge(agencyId: Id): Promise<any> {
+  return null;
+}
+
+// 6. Every different first name in this agency, each one once, from A to
+//    Z. Return a list of strings.
+async function firstNames(agencyId: Id): Promise<any> {
+  return null;
+}
+
+// 7. The full names of everyone with the last name Reyes, from A to Z.
+//    Return a list of strings, like "Ana Reyes".
+async function reyesNames(agencyId: Id): Promise<any> {
+  return null;
+}
+
+// 8. What do all the delinquent accounts owe together? Load them, add
+//    them up in JavaScript and return the cents.
+async function totalDelinquent(agencyId: Id): Promise<any> {
+  return null;
+}
+
+// 9. The average balance of the ten largest active accounts, rounded to
+//    the nearest cent. Return the number.
+async function averageTopTen(agencyId: Id): Promise<any> {
+  return null;
+}
+
+// 10. Someone paid $25 on account AC-00001. Load the account, take $25
+//     off its balance in JavaScript, save it, and return the new balance
+//     in cents. This one changes real data. The checker puts it back
+//     afterwards.
+async function takePayment(agencyId: Id): Promise<any> {
+  return null;
+}
+
+void runLesson(
+  {
+    dueFirst,
+    pageThree,
+    biggestActive,
+    countOwing,
+    anyHuge,
+    firstNames,
+    reyesNames,
+    totalDelinquent,
+    averageTopTen,
+    takePayment,
+  },
+  Account,
+  Consumer,
+  { plainObjects: true },
+);

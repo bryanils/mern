@@ -1,6 +1,7 @@
-// Paste examples from docs/MONGO.md below, save, then run: bun run play
-// Needs `bun run dev` in another terminal.
+// Paste examples from docs/MONGO.md below, save, then run: bun play
+// Needs `bun dev` in another terminal.
 import mongoose, { Types } from 'mongoose';
+import ports from '../../../ports.json';
 import { Account, Activity, Agency, Consumer, Payment } from '../src/models';
 import { stats } from './playground-helpers';
 
@@ -16,7 +17,7 @@ async function play(agencyId: Types.ObjectId) {
 
 async function main() {
   // mongoose.set('debug', true); // Uncomment to see every query Mongoose sends.
-  await mongoose.connect('mongodb://127.0.0.1:27018/fiber?replicaSet=rs0', { autoIndex: false });
+  await mongoose.connect(`mongodb://127.0.0.1:${ports.database}/fiber?replicaSet=rs0`, { autoIndex: false });
   const agency = await Agency.findOne({ name: 'Acme Recovery' }).lean();
   await play(agency!._id);
   await mongoose.disconnect();

@@ -1,12 +1,13 @@
 import { connect } from 'node:net';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
+import ports from '../../../ports.json';
 import { connectDb } from '../src/db';
 import { DEMO_KEYS, seed } from './seed';
 
 // A real mongod running as a one-node replica set, which transactions require.
 // Data lives only as long as this process, so a restart gives you a clean database.
-const PORT = 27018;
+const PORT = ports.database;
 
 const portInUse = () =>
   new Promise<boolean>((resolve) => {
@@ -43,7 +44,7 @@ async function main() {
     await mongoose.disconnect();
   }
 
-  console.log('MongoDB ready: mongodb://127.0.0.1:27018/fiber?replicaSet=rs0');
+  console.log(`MongoDB ready: mongodb://127.0.0.1:${PORT}/fiber?replicaSet=rs0`);
   console.log('API keys:', DEMO_KEYS);
   console.log('Press Ctrl+C to stop.');
 

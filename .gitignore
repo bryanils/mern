@@ -1,4 +1,6 @@
 node_modules
+# Personal interview notes. This repo is public.
+toolshed/notes
 .next
 .env
 .env.local

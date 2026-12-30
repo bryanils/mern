@@ -1,6 +1,7 @@
 import 'server-only';
+import ports from '../../../ports.json';
 
-const API_URL = process.env.API_URL ?? 'http://127.0.0.1:4000';
+const API_URL = process.env.API_URL ?? `http://127.0.0.1:${ports.collectionsApi}`;
 const API_KEY = process.env.API_KEY ?? 'demo-acme-key';
 
 export interface Account {

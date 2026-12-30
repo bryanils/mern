@@ -1,6 +1,6 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "web", "runtimeExecutable": "bun", "runtimeArgs": ["run", "web"], "port": 4001 }
+    { "name": "dev", "runtimeExecutable": "bun", "runtimeArgs": ["run", "dev"], "port": 4000 }
   ]
 }

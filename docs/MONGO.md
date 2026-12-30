@@ -2,7 +2,7 @@
 
 Every query here runs on this app's data. Results marked `=>` are real output from a fresh database.
 
-**Try them:** keep `bun run dev` running, paste any example into `apps/api/scripts/playground.ts` inside `console.log(...)`, then run `bun run play`. `agencyId` and all the models are already set up there. If an update messes up your data, restart `bun run dev` to reset it.
+**Try them:** keep `bun dev` running, paste any example into `apps/api/scripts/playground.ts` inside `console.log(...)`, then run `bun play`. `agencyId` and all the models are already set up there. If an update messes up your data, restart `bun dev` to reset it.
 
 Jump to: [Find](#find) · [Arrays](#arrays) · [Shape results](#shape-results) · [Count](#count) · [Join](#join) · [Create](#create) · [Update](#update) · [Delete](#delete) · [Aggregate](#aggregate) · [Transactions](#transactions) · [Indexes](#indexes) · [Debugging](#debugging) · [Design](#design)
 

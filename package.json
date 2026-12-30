@@ -2,21 +2,23 @@
   "name": "mini-fiber",
   "private": true,
   "workspaces": [
-    "apps/*"
+    "apps/*",
+    "toolshed"
   ],
   "scripts": {
     "dev": "node tools/dev.mjs",
-    "challenge": "node tools/dev.mjs --challenge",
-    "db": "node --import tsx apps/api/scripts/dev-db.ts",
     "lesson1": "node --import tsx lessons/lesson1.ts",
+    "lesson2": "node --import tsx lessons/lesson2.ts",
+    "lesson3": "node --import tsx lessons/lesson3.ts",
+    "lesson4": "node --import tsx lessons/lesson4.ts",
+    "lesson5": "node --import tsx lessons/lesson5.ts",
     "mongo": "node --import tsx lessons/mongo.ts",
     "play": "node --import tsx apps/api/scripts/playground.ts",
-    "api": "node node_modules/tsx/dist/cli.mjs watch apps/api/src/server.ts",
-    "web": "cd apps/web && bun run dev",
     "test": "node node_modules/vitest/vitest.mjs run",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p apps/web",
-    "challenge:test": "node tools/challenge-test.mjs",
-    "challenge:reset": "node tools/make-challenge.mjs"
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p apps/web && tsc --noEmit -p toolshed",
+    "check": "node tools/check.mjs",
+    "webhook": "cd toolshed && node tools/send-webhook.mjs",
+    "reset": "node tools/make-challenge.mjs"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",

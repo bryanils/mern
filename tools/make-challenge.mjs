@@ -7,7 +7,7 @@ const target = `${root}challenge/api`;
 
 if (existsSync(target) && !process.argv.includes('--force')) {
   console.error('challenge/api already exists. To discard your fixes and start over, run:');
-  console.error('  bun run challenge:reset --force');
+  console.error('  bun reset --force');
   process.exit(1);
 }
 
@@ -91,4 +91,4 @@ for (const [file, from, to] of mutations) {
   if (source.split(from).length !== 2) throw new Error(`Expected one match in ${file}:\n${from}`);
   writeFileSync(path, source.replace(from, () => to));
 }
-console.log('Created challenge/api. Start with challenge/TICKETS.md.');
+console.log('Created challenge/api. Start with TICKETS.md.');

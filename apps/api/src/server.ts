@@ -1,9 +1,10 @@
 import mongoose from 'mongoose';
+import ports from '../../../ports.json';
 import { createApp } from './app';
 import { connectDb } from './db';
 
-const uri = process.env.MONGO_URI ?? 'mongodb://127.0.0.1:27018/fiber?replicaSet=rs0';
-const port = Number(process.env.PORT ?? 4000);
+const uri = process.env.MONGO_URI ?? `mongodb://127.0.0.1:${ports.database}/fiber?replicaSet=rs0`;
+const port = Number(process.env.PORT ?? ports.collectionsApi);
 
 async function main() {
   await connectDb(uri);

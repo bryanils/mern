@@ -1,28 +1,21 @@
-# Mini Fiber
+# MERN practice
 
-A small debt-collection CRM for practising MongoDB and debugging. It's modelled on Clerkie's Fiber, using Next.js, Express, Mongoose and TypeScript.
+Two small apps with bugs planted in them, for practising before a debugging interview: a debt-collection app (Express, MongoDB, Next.js) and a tool rental shop (Express, React).
 
-You don't need Docker or a MongoDB install. It runs a real `mongod` with demo data, and resets it each time it starts.
+    bun install     # once
+    bun dev         # start everything, then open http://localhost:4000
+    bun check       # see which tickets are fixed
 
-## Run it
+Start with [TICKETS.md](TICKETS.md).
 
-    bun run dev
+## Learning Mongo
 
-This starts the database, the API and the web page. When it says it's ready, open http://localhost:4001. Press Ctrl+C to stop.
+- [lessons/lesson1.ts](lessons/lesson1.ts): short exercises. Check them with `bun lesson1`
+- [lessons/lesson2.ts](lessons/lesson2.ts): ten more at the same level. Check them with `bun lesson2`
+- [lessons/mongo.ts](lessons/mongo.ts): try any query. Run it with `bun mongo`
+- [docs/MONGO.md](docs/MONGO.md): example queries to copy from
 
-## Where to go
+## For the interview
 
-1. [lessons/lesson1.ts](lessons/lesson1.ts): short Mongo exercises, checked with `bun run lesson1`
-2. [docs/MONGO.md](docs/MONGO.md): MongoDB for someone who knows SQL
-3. [challenge/TICKETS.md](challenge/TICKETS.md): nine bugs to fix
-4. [docs/INTERVIEW.md](docs/INTERVIEW.md): Clerkie's stack, process and how to talk through a problem
-5. [docs/SOLUTIONS.md](docs/SOLUTIONS.md): answers, for afterwards
-
-## Layout
-
-    apps/api         working API
-    apps/web         Next.js frontend
-    challenge/api    broken copy of the API
-    tests            one suite, run against either API
-
-Run `bun install` once after cloning. `bun run test` checks the working API (not `bun test`, which starts Bun's own test runner instead of Vitest). `bun run challenge:test` checks yours.
+- [docs/INTERVIEW.md](docs/INTERVIEW.md): Clerkie's stack, process, and how to talk through a problem
+- [docs/SOLUTIONS.md](docs/SOLUTIONS.md): all the answers, for afterwards

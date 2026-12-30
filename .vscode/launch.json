@@ -14,7 +14,7 @@
       "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
     },
     {
-      // Runs one ticket's test against the broken API. It uses its own temporary database.
+      // Runs one Mongo ticket (1 to 9) with breakpoints. It uses its own temporary database.
       "name": "Debug a challenge ticket",
       "type": "node",
       "request": "launch",
@@ -29,6 +29,6 @@
     }
   ],
   "inputs": [
-    { "id": "ticket", "type": "promptString", "description": "Ticket number (1 to 9)", "default": "1" }
+    { "id": "ticket", "type": "promptString", "description": "Mongo ticket number (1 to 9)", "default": "1" }
   ]
 }

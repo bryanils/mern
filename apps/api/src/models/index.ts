@@ -25,6 +25,7 @@ const consumerSchema = new Schema(
   {
     agencyId: { type: ObjectId, ref: 'Agency', required: true },
     firstName: { type: String, required: true },
+    middleName: { type: String },
     lastName: { type: String, required: true },
     phones: { type: [phoneSchema], default: [] },
   },

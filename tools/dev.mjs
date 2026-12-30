@@ -1,10 +1,12 @@
-// Starts the database, an API and the web page in order. Ctrl+C stops what it started.
+// `bun dev` starts everything. Ctrl+C stops it.
 import { spawn, spawnSync } from 'node:child_process';
 import { connect } from 'node:net';
 import { fileURLToPath } from 'node:url';
+import ports from '../ports.json' with { type: 'json' };
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const challenge = process.argv.includes('--challenge');
+// `bun dev --working` runs the fixed version of the Mongo app instead of the broken one.
+const working = process.argv.includes('--working');
 const tsx = `${root}node_modules/tsx/dist/cli.mjs`;
 const children = [];
 let stopping = false;
@@ -38,17 +40,23 @@ async function start(name, args, readyText, options = {}) {
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   children.push(child);
-  child.on('exit', () => {
-    if (stopping) return;
-    console.error(`\n${name} stopped. Its error is above.`);
-    stop(1);
-  });
   await new Promise((resolve) => {
     let output = '';
+    let ready = false;
     child.stdout.on('data', (chunk) => {
-      process.stdout.write(chunk);
       output += chunk;
-      if (output.includes(readyText)) resolve();
+      if (!ready && output.includes(readyText)) {
+        ready = true;
+        resolve();
+      }
+      // Startup text is full of background ports, so only the APIs' logs are shown.
+      if (ready && options.showLogs && !String(chunk).includes(readyText)) process.stdout.write(chunk);
+    });
+    child.on('exit', () => {
+      if (stopping) return;
+      if (!options.showLogs || !ready) process.stdout.write(output);
+      console.error(`\n${name} stopped. Its output is above.`);
+      stop(1);
     });
   });
 }
@@ -56,20 +64,28 @@ async function start(name, args, readyText, options = {}) {
 process.on('SIGINT', () => stop(0));
 process.on('SIGTERM', () => stop(0));
 
-if (await isOpen(4000)) {
-  console.error('Port 4000 is in use. Stop the other API (Ctrl+C in its terminal), then try again.');
-  process.exit(1);
+for (const port of Object.values(ports)) {
+  if (await isOpen(port)) {
+    console.error(`Port ${port} is in use, so something is already running. Press Ctrl+C in its terminal, then try again.`);
+    process.exit(1);
+  }
 }
 
-if (await isOpen(27018)) console.log('Database already running. Using it.');
-else await start('database', [tsx, 'apps/api/scripts/dev-db.ts'], 'MongoDB ready');
+const vite = `${root}node_modules/vite/bin/vite.js`;
+const page = `http://localhost:${ports.page}`;
+const db = working ? 'fiber' : 'fiber_challenge';
 
-const db = challenge ? 'fiber_challenge' : 'fiber';
-await start('API', [tsx, 'watch', `${challenge ? 'challenge' : 'apps'}/api/src/server.ts`], 'API on', {
-  env: { MONGO_URI: `mongodb://127.0.0.1:27018/${db}?replicaSet=rs0`, LOG_LEVEL: process.env.LOG_LEVEL ?? 'warn' },
+await start('database', [tsx, 'apps/api/scripts/dev-db.ts'], 'MongoDB ready');
+await start('API', [tsx, 'watch', `${working ? 'apps' : 'challenge'}/api/src/server.ts`], 'API on', {
+  showLogs: true,
+  env: { MONGO_URI: `mongodb://127.0.0.1:${ports.database}/${db}?replicaSet=rs0`, LOG_LEVEL: process.env.LOG_LEVEL ?? 'warn' },
 });
+await start('Toolshed API', [tsx, 'watch', 'server/index.ts'], 'API on', { cwd: `${root}toolshed`, showLogs: true });
+await start('Toolshed page', [vite], 'ready in', { cwd: `${root}toolshed` });
+await start('web page', [`${root}node_modules/next/dist/bin/next`, 'dev', '-p', String(ports.page)], 'Ready', { cwd: `${root}apps/web` });
 
-if (await isOpen(4001)) console.log('Web page already running. Using it.');
-else await start('web page', [`${root}node_modules/next/dist/bin/next`, 'dev', '-p', '4001'], 'Ready', { cwd: `${root}apps/web` });
-
-console.log(`\nREADY (${challenge ? 'broken challenge API' : 'working API'}): open http://localhost:4001\n`);
+console.log(`
+READY: open ${page}
+  Collections app (tickets 1 to 9):   ${page}${working ? "   (fixed version)" : ""}
+  Rental shop (tickets 10 to 19):     ${page}/toolshed
+`);

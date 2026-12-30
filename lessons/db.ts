@@ -1,11 +1,12 @@
 // Setup for lessons/mongo.ts. You don't need to read this.
 import { MongoClient, type Document, type FindCursor } from 'mongodb';
+import ports from '../ports.json';
 
-const client = new MongoClient('mongodb://127.0.0.1:27018/?replicaSet=rs0', { serverSelectionTimeoutMS: 3_000 });
+const client = new MongoClient(`mongodb://127.0.0.1:${ports.database}/?replicaSet=rs0`, { serverSelectionTimeoutMS: 3_000 });
 try {
   await client.connect();
 } catch {
-  console.error('The database is not running. Start it in another terminal with: bun run dev');
+  console.error('The database is not running. Start it in another terminal with: bun dev');
   process.exit(1);
 }
 const fiber = client.db('fiber');

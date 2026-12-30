@@ -1,97 +1,130 @@
-// Checks lesson answers by filtering the same data in plain JavaScript.
+// Runs a lesson and prints the results. The right answers are in answers.ts, so don't open that one.
 import { inspect, isDeepStrictEqual } from 'node:util';
 import mongoose, { type Model, type Types } from 'mongoose';
 import { Agency } from '../apps/api/src/models';
+import ports from '../ports.json';
+import { loadQuestions, type Question } from './answers';
 
 type Answer = (agencyId: Types.ObjectId) => Promise<any>;
-type Name = 'delinquent' | 'midBalance' | 'topThree' | 'byPhone';
+type Name = keyof Awaited<ReturnType<typeof loadQuestions>>;
+
+const green = (text: string) => `\x1b[32m${text}\x1b[0m`;
+const red = (text: string) => `\x1b[31m${text}\x1b[0m`;
 
 const ids = (docs: any[]) => docs.map((d) => String(d?._id)).sort();
-const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
+const plain = (value: unknown) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
+const isMongoose = (value: unknown): boolean =>
+  Array.isArray(value) ? value.some(isMongoose) : value instanceof mongoose.Document;
 
-export async function runLesson(answers: Record<Name, Answer>, Account: Model<any>, Consumer: Model<any>) {
+const kind = (value: unknown) => {
+  if (Array.isArray(value)) return 'a list';
+  if (typeof value === 'boolean') return 'true or false';
+  if (typeof value === 'number') return 'a number';
+  if (typeof value === 'string') return 'a string';
+  return 'one object';
+};
+
+// One value on one line. Records are shown without ids and timestamps.
+const sample = (value: unknown) => {
+  let shown = plain(value);
+  if (shown && typeof shown === 'object' && !Array.isArray(shown)) {
+    const { _id, __v, agencyId, consumerId, accountId, createdAt, updatedAt, ...rest } = shown;
+    shown = typeof consumerId === 'object' ? { ...rest, consumerId } : rest;
+  }
+  return inspect(shown, { breakLength: Infinity, depth: 4 }).slice(0, 300);
+};
+
+// Why an answer is wrong, one line per entry, or null when it is right.
+function problem(got: any, { want, exact }: Question, agencyId: Types.ObjectId): string[] | null {
+  if (kind(got) !== kind(want)) return [`you returned ${kind(got)}, it should be ${kind(want)}`, `you returned: ${sample(got)}`];
+
+  if (exact) {
+    if (isDeepStrictEqual(plain(got), plain(want))) return null;
+    if (!Array.isArray(want)) return [`yours:     ${sample(got)}`, `should be: ${sample(want)}`];
+    if (got.length !== want.length) return [`found ${got.length}, should be ${want.length}`, `your first: ${sample(got[0])}`];
+    const at = want.findIndex((w, i) => !isDeepStrictEqual(plain(got[i]), plain(w)));
+    return [
+      `the values, their order or their fields are different, starting at number ${at + 1} in the list`,
+      `yours:     ${sample(got[at])}`,
+      `should be: ${sample(want[at])}`,
+    ];
+  }
+
+  if (isDeepStrictEqual(ids(got), ids(want))) return null;
+  const count = `found ${got.length}, should be ${want.length}`;
+  const wanted = new Set(ids(want));
+  const found = new Set(ids(got));
+  const extra = got.filter((d: any) => !wanted.has(String(d?._id)));
+  const missing = want.filter((d: any) => !found.has(String(d._id)));
+  const otherCompany = extra.filter((d: any) => d?.agencyId && String(d.agencyId) !== String(agencyId));
+  if (otherCompany.length)
+    return [count, `${otherCompany.length} of these belong to the other company. Is agencyId in your filter?`, sample(otherCompany[0])];
+  if (extra.length) return [count, `${extra.length} of these should not be here, like this one:`, sample(extra[0])];
+  return [count, `${missing.length} are missing, like this one:`, sample(missing[0])];
+}
+
+export async function runLesson(
+  answers: Partial<Record<Name, Answer>>,
+  Account: Model<any>,
+  Consumer: Model<any>,
+  { plainObjects = false } = {},
+) {
   try {
-    await mongoose.connect('mongodb://127.0.0.1:27018/fiber?replicaSet=rs0', {
+    await mongoose.connect(`mongodb://127.0.0.1:${ports.database}/fiber?replicaSet=rs0`, {
       serverSelectionTimeoutMS: 3_000,
       autoIndex: false,
     });
   } catch {
-    console.error('Cannot reach MongoDB. Start it in another terminal with: bun run dev');
+    console.error('Cannot reach MongoDB. Start it in another terminal with: bun dev');
     process.exit(1);
   }
 
   const agencyId = (await Agency.findOne({ name: 'Acme Recovery' }).lean())!._id;
-  const mine = (doc: any) => String(doc.agencyId) === String(agencyId);
-  const accounts = (await Account.find().lean()).filter(mine);
-  const consumers = (await Consumer.find().lean()).filter(mine);
-
-  const expected: Record<Name, any[]> = {
-    delinquent: accounts.filter((a) => a.status === 'delinquent'),
-    midBalance: accounts.filter(
-      (a) => a.status !== 'settled' && a.balanceCents >= 100_000 && a.balanceCents <= 200_000,
-    ),
-    topThree: accounts
-      .sort((a, b) => b.balanceCents - a.balanceCents)
-      .slice(0, 3)
-      .map(({ accountNumber, balanceCents }) => ({ accountNumber, balanceCents })),
-    byPhone: consumers.filter((c) => c.phones.some((p: any) => p.number === '555-0203')),
-  };
+  const questions: Record<Name, Question> = await loadQuestions(agencyId, Account, Consumer);
 
   // Results print last, so console.log output from the answers can't bury them.
-  const green = (text: string) => `\x1b[32m${text}\x1b[0m`;
-  const red = (text: string) => `\x1b[31m${text}\x1b[0m`;
   const lines: string[] = [];
-  // One record on one line, without ids and timestamps.
-  const sample = (doc: any) => {
-    const { _id, __v, agencyId: _a, consumerId, createdAt, updatedAt, ...rest } = plain(doc);
-    return inspect(rest, { breakLength: Infinity, depth: 4 });
-  };
-  const why = (got: any[], want: any[]) => {
-    const wanted = new Set(ids(want));
-    const found = new Set(ids(got));
-    const extra = got.filter((d) => !wanted.has(String(d._id)));
-    const missing = want.filter((d) => !found.has(String(d._id)));
-    const otherCompany = extra.filter((d) => d.agencyId && !mine(d));
-    if (otherCompany.length)
-      return [`${otherCompany.length} of these belong to the other company. Is agencyId in your filter?`, otherCompany[0]];
-    if (extra.length) return [`${extra.length} of these should not be here, like this one:`, extra[0]];
-    return [`${missing.length} are missing, like this one:`, missing[0]];
-  };
+  const names = Object.keys(answers) as Name[];
   let passed = 0;
-  let number = 0;
-  for (const name of Object.keys(expected) as Name[]) {
-    const label = `${++number}. ${name}`;
-    const want = expected[name];
+  for (const [index, name] of names.entries()) {
+    const label = `${index + 1}. ${name}`;
+    const question = questions[name];
+    const fail = (reasons: string[]) =>
+      lines.push(red(`  FAILED  ${label}`), ...reasons.map((reason) => `          ${reason}`));
+    lines.push(''); // blank line between questions
+
+    let got: any;
+    let error: Error | undefined;
     try {
-      const got = await answers[name](agencyId);
-      if (got === null) lines.push(`  --      ${label}: not started (it still returns null)`);
-      else if (got === undefined) {
-        lines.push(red(`  FAILED  ${label}: your function returned nothing`));
-        lines.push('          why: there is no return line. Add one at the end, such as: return recs;');
-      } else if (!Array.isArray(got)) {
-        lines.push(red(`  FAILED  ${label}: your function did not return a list`));
-        lines.push(`          you returned: ${inspect(plain(got), { breakLength: Infinity, depth: 2 }).slice(0, 300)}`);
-      }
-      else if (name === 'topThree' ? isDeepStrictEqual(plain(got), plain(want)) : isDeepStrictEqual(ids(got), ids(want))) {
-        passed++;
-        lines.push(green(`  PASSED  ${label}: found ${got.length}`), `          example: ${sample(got[0])}`);
-      } else {
-        lines.push(red(`  FAILED  ${label}: found ${got.length}, should be ${want.length}`));
-        if (name === 'topThree') {
-          lines.push('          why: the accounts, their order or their fields are different');
-          lines.push(`          your first:   ${got.length ? inspect(plain(got[0]), { breakLength: Infinity }) : 'nothing'}`);
-          lines.push(`          should be:    ${sample(want[0])}`);
-        } else {
-          const [reason, doc] = why(got, want);
-          lines.push(`          why: ${reason}`, `          ${sample(doc)}`);
-          lines.push(`          your first record: ${got.length ? sample(got[0]) : 'none, you got an empty list'}`);
-        }
-      }
+      got = await answers[name]!(agencyId);
     } catch (err) {
-      lines.push(red(`  FAILED  ${label}: ${(err as Error).message}`));
+      error = err as Error;
+    }
+    // Runs even after an error, because it also puts changed data back.
+    const dataProblem = await question.verify?.();
+
+    if (error) fail([error.message]);
+    else if (got === null) lines.push(`  --      ${label}: returned null, so it is not started or it found nothing`);
+    else if (got === undefined) fail(['your function returned nothing. Is there a return line at the end?']);
+    else if (Array.isArray(question.want) && !question.want.length)
+      fail(['the database has no data for this question. Restart bun dev to load it.']);
+    else {
+      const reasons =
+        problem(got, question, agencyId) ??
+        (dataProblem ? [dataProblem] : null) ??
+        (plainObjects && isMongoose(got) ? ['right records, but they are Mongoose documents, not plain objects'] : null);
+      if (reasons) fail(reasons);
+      else {
+        passed++;
+        const list = Array.isArray(got);
+        lines.push(
+          green(`  PASSED  ${label}${list ? `: found ${got.length}` : ''}`),
+          `          ${list ? 'example' : 'answer'}: ${sample(list ? got[0] : got)}`,
+        );
+      }
     }
   }
-  console.log(`\n${'='.repeat(60)}\n  RESULTS: ${passed} of ${number} passed\n${'='.repeat(60)}`);
+  console.log(`\n${'='.repeat(60)}\n  RESULTS: ${passed} of ${names.length} passed\n${'='.repeat(60)}`);
   console.log(`${lines.join('\n')}\n`);
   await mongoose.disconnect();
 }
