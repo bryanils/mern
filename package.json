@@ -8,7 +8,9 @@
   "scripts": {
     "dev": "node tools/dev.mjs",
     "lesson1": "node --import tsx lessons/lesson1.ts",
+    "lesson1b": "node --import tsx lessons/lesson1b.ts",
     "lesson2": "node --import tsx lessons/lesson2.ts",
+    "lesson2b": "node --import tsx lessons/lesson2b.ts",
     "lesson3": "node --import tsx lessons/lesson3.ts",
     "lesson4": "node --import tsx lessons/lesson4.ts",
     "lesson5": "node --import tsx lessons/lesson5.ts",

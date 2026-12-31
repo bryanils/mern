@@ -14,38 +14,78 @@ type Id = Types.ObjectId;
 
 // 1. Accounts that are delinquent, or owe more than $4,000, or both.
 async function lateOrLarge(agencyId: Id): Promise<any> {
-  return null;
+  const recs = await Account.find({ agencyId }).lean();
+
+  const filt = recs.filter((x) => {
+    if (x.status == "delinquent" || x.balanceCents >= 400000) return x;
+  });
+  return filt;
 }
 
 // 2. Active accounts that owe either less than $600 or more than $4,000.
 async function activeExtremes(agencyId: Id): Promise<any> {
-  return null;
+  const recs = await Account.find({ agencyId, status: "active" })
+    .where({
+      $or: [
+        { balanceCents: { $lt: 60000 } },
+        { balanceCents: { $gt: 400000 } },
+      ],
+    })
+    .lean();
+
+  return recs;
 }
 
 // 3. Accounts due from January 3 to January 5, 2027, including both
 //    days, that are not settled.
 async function dueWindow(agencyId: Id): Promise<any> {
-  return null;
+  const recs = await Account.find({ agencyId })
+    .where({
+      $and: [
+        { dueDate: { $gte: "2027-01-03" } },
+        { dueDate: { $lte: "2027-01-05" } },
+      ],
+    })
+    .where({ status: { $ne: "settled" } })
+    .lean();
+  //console.log(recs);
+  return recs;
 }
 
 // 4. Consumers with a lowercase r anywhere in their first name.
 async function hasAnR(agencyId: Id): Promise<any> {
-  return null;
+  const recs = await Consumer.find({ agencyId })
+    .where({ firstName: /r/ })
+    .lean();
+  //console.log(recs);
+  return recs;
 }
 
 // 5. Consumers we can text. They need a mobile phone, and that same
 //    phone must have consent.
 async function textable(agencyId: Id): Promise<any> {
-  return null;
+  const recs = await Consumer.find({
+    agencyId,
+    phones: { $elemMatch: { type: "mobile", consent: true } },
+  }).lean();
+  return recs;
 }
 
 // 6. Consumers who have not given consent on any of their phones.
 async function neverConsented(agencyId: Id): Promise<any> {
-  return null;
+  const recs = await Consumer.find({
+    agencyId,
+    "phones.consent": { $ne: true },
+  }).lean();
+  return recs;
 }
 
 // 7. Consumers with no middle name who have a landline with consent.
 async function landlineNoMiddle(agencyId: Id): Promise<any> {
+  const recs = await Consumer.find({
+    agencyId,
+    middleName: "Dale",
+  }).lean();
   return null;
 }
 

@@ -8,6 +8,7 @@
 import type { Types } from "mongoose";
 import { Account, Consumer } from "../apps/api/src/models";
 import { runLesson } from "./check";
+import { accountListQuery } from "@api/services/accounts";
 
 type Id = Types.ObjectId;
 
@@ -93,20 +94,37 @@ async function reyesNames(agencyId: Id): Promise<any> {
     lastName: "Reyes",
   }).select("firstName lastName -_id");
   const sorted = names.map((x) => `${x.firstName} ${x.lastName}`).sort();
-  console.log(sorted);
   return sorted;
 }
 
 // 8. What do all the delinquent accounts owe together? Load them, add
 //    them up in JavaScript and return the cents.
 async function totalDelinquent(agencyId: Id): Promise<any> {
-  return null;
+  const recs = await Account.find({
+    agencyId,
+  })
+    .where({ status: "delinquent" })
+    .select("balanceCents -_id")
+    .lean();
+  const list = recs.reduce((acc, x) => acc + x.balanceCents, 0);
+  //console.log(list);
+  return list;
 }
 
 // 9. The average balance of the ten largest active accounts, rounded to
 //    the nearest cent. Return the number.
 async function averageTopTen(agencyId: Id): Promise<any> {
-  return null;
+  const recs = await Account.find({
+    agencyId,
+    status: "active",
+  })
+    .sort({ balanceCents: -1 })
+    .limit(10)
+    .lean();
+
+  const val = recs.flatMap((x) => x.balanceCents).reduce((x, y) => (x += y), 0);
+
+  return Math.round(val / recs.length);
 }
 
 // 10. Someone paid $25 on account AC-00001. Load the account, take $25
@@ -114,7 +132,17 @@ async function averageTopTen(agencyId: Id): Promise<any> {
 //     in cents. This one changes real data. The checker puts it back
 //     afterwards.
 async function takePayment(agencyId: Id): Promise<any> {
-  return null;
+  const newBaL = await Account.findOneAndUpdate(
+    {
+      agencyId,
+      accountNumber: "AC-00001",
+    },
+    {
+      $inc: { balanceCents: -2500 },
+    },
+    { new: true },
+  ).lean();
+  return newBaL?.balanceCents ?? null;
 }
 
 void runLesson(

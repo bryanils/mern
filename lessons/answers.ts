@@ -36,6 +36,7 @@ export async function loadQuestions(agencyId: Types.ObjectId, Account: Model<any
   const hasPhone = (...numbers: string[]) =>
     consumers.filter((c) => c.phones.some((p: any) => numbers.includes(p.number)));
   const consents = (c: any, type?: string) => c.phones.some((p: any) => p.consent && (!type || p.type === type));
+  const refuses = (c: any, type?: string) => c.phones.some((p: any) => !p.consent && (!type || p.type === type));
 
   const account = (accountNumber: string) => accounts.find((a) => a.accountNumber === accountNumber);
   const owner = (a: any) => consumers.find((c) => same(c._id, a.consumerId));
@@ -52,6 +53,16 @@ export async function loadQuestions(agencyId: Types.ObjectId, Account: Model<any
     topThree: exact(pick(largest(accounts, 3), 'accountNumber', 'balanceCents')),
     byPhone: records(hasPhone('555-0203')),
 
+    // Lesson 1b
+    isNotDelinquent: records(accounts.filter((a) => a.status !== 'delinquent')),
+    isNotKim: records(consumers.filter((c) => c.lastName !== 'Kim')),
+    middleIsNotRose: records(consumers.filter((c) => c.middleName !== 'Rose')),
+    notAnaOrOmar: records(consumers.filter((c) => !['Ana', 'Omar'].includes(c.firstName))),
+    notKimColeOrShah: records(consumers.filter((c) => !['Kim', 'Cole', 'Shah'].includes(c.lastName))),
+    hasNoMiddle: records(consumers.filter((c) => !('middleName' in c))),
+    noRInFirst: records(consumers.filter((c) => !c.firstName.includes('r'))),
+    noAInLast: records(consumers.filter((c) => !c.lastName.includes('a'))),
+
     // Lesson 2
     settled: records(accounts.filter((a) => a.status === 'settled')),
     anas: records(consumers.filter((c) => c.firstName === 'Ana')),
@@ -66,6 +77,15 @@ export async function loadQuestions(agencyId: Types.ObjectId, Account: Model<any
       pick(largest(delinquent.filter((a) => a.balanceCents < 300_000), 3), 'accountNumber', 'balanceCents'),
     ),
     middleNotLee: records(consumers.filter((c) => c.middleName && c.middleName !== 'Lee')),
+
+    // Lesson 2b
+    noneIsThisNumber: records(consumers.filter((c) => !hasPhone('555-0110').includes(c))),
+    noneSaidYes: records(consumers.filter((c) => !consents(c))),
+    noneSaidNo: records(consumers.filter((c) => !refuses(c))),
+    oneSaidNo: records(consumers.filter((c) => refuses(c))),
+    noneOfTheseNumbers: records(consumers.filter((c) => !hasPhone('555-0107', '555-0213').includes(c))),
+    mobileSaidNo: records(consumers.filter((c) => refuses(c, 'mobile'))),
+    landlineSaidNo: records(consumers.filter((c) => refuses(c, 'landline'))),
 
     // Lesson 3
     dueFirst: exact(

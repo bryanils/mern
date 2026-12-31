@@ -11,7 +11,9 @@ Start with [TICKETS.md](TICKETS.md).
 ## Learning Mongo
 
 - [lessons/lesson1.ts](lessons/lesson1.ts): short exercises. Check them with `bun lesson1`
+- [lessons/lesson1b.ts](lessons/lesson1b.ts): every way to say "not" about one field. Check them with `bun lesson1b`
 - [lessons/lesson2.ts](lessons/lesson2.ts): ten more at the same level. Check them with `bun lesson2`
+- [lessons/lesson2b.ts](lessons/lesson2b.ts): every way to say "not" about a list. Check them with `bun lesson2b`
 - [lessons/mongo.ts](lessons/mongo.ts): try any query. Run it with `bun mongo`
 - [docs/MONGO.md](docs/MONGO.md): example queries to copy from
 
