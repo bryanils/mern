@@ -2,9 +2,23 @@ import type { Types } from 'mongoose';
 import { hashApiKey } from '../src/middleware/auth';
 import { ACCOUNT_STATUSES, Account, Activity, Agency, Consumer, Payment } from '../src/models';
 
-const FIRST = ['Ana', 'Marcus', 'Priya', 'Dev', 'Lena', 'Omar', 'Grace', 'Theo'];
+// 50 first names and 45 last names, so no two consumers in an agency share a full name.
+// The lessons look for Ana, Omar, Grace, Priya Kim, Marcus Cole, Reyes, Kim, Cole and Shah.
+const FIRST = [
+  'Ana', 'Marcus', 'Dev', 'Priya', 'Lena', 'Omar', 'Grace', 'Theo', 'Hannah', 'Victor',
+  'Mei', 'Carlos', 'Sofia', 'Patrick', 'Ingrid', 'Jamal', 'Nina', 'Wesley', 'Fatima', 'Oscar',
+  'Beth', 'Diego', 'Yuki', 'Andre', 'Ruth', 'Kofi', 'Paula', 'Simon', 'Leila', 'Gordon',
+  'Tessa', 'Hugo', 'Amara', 'Felix', 'Joan', 'Rashid', 'Clara', 'Dmitri', 'Naomi', 'Peter',
+  'Isaac', 'Wanda', 'Camila', 'Trevor', 'Zoe', 'Vincent', 'Bianca', 'Howard', 'Elena', 'Kurt',
+];
 const MIDDLE = ['Lee', 'Rose', 'James'];
-const LAST = ['Reyes', 'Cole', 'Shah', 'Novak', 'Brooks', 'Haddad', 'Kim', 'Lund'];
+const LAST = [
+  'Reyes', 'Cole', 'Novak', 'Kim', 'Shah', 'Brooks', 'Haddad', 'Lund', 'Okafor',
+  'Bennett', 'Ortiz', 'Nguyen', 'Fischer', 'Walsh', 'Moreno', 'Tanaka', 'Pruitt', 'Dixon',
+  'Ivanov', 'Grant', 'Silva', 'Hughes', 'Mercer', 'Chen', 'Doyle', 'Vargas', 'Whitlock',
+  'Osei', 'Larsen', 'Boyd', 'Rossi', 'Becker', 'Quinn', 'Farah', 'Stone', 'Delgado',
+  'Hicks', 'Yoder', 'Petrov', 'Lowe', 'Costa', 'Jensen', 'Burke', 'Sato', 'Emery',
+];
 
 // Two tenants with the same shape of data. Keys are for local use only.
 export const DEMO_KEYS = { 'Acme Recovery': 'demo-acme-key', 'Borealis Credit': 'demo-borealis-key' };
@@ -20,10 +34,11 @@ export async function seed(accountsPerAgency = 200) {
         firstName: FIRST[i % FIRST.length]!,
         // Only every third consumer has the field at all.
         ...(i % 3 === 0 && { middleName: MIDDLE[(i / 3) % MIDDLE.length]! }),
-        lastName: LAST[(i * 3 + Math.floor(i / 8)) % LAST.length]!,
+        lastName: LAST[i % LAST.length]!,
+        // Some phones have no consent field: every third mobile and every fourth landline.
         phones: [
-          { number: `555-01${String(i % 100).padStart(2, '0')}`, type: 'mobile', consent: i % 3 === 0 },
-          { number: `555-02${String(i % 100).padStart(2, '0')}`, type: 'landline', consent: i % 2 === 0 },
+          { number: `555-01${String(i % 100).padStart(2, '0')}`, type: 'mobile', ...(i % 3 !== 2 && { consent: i % 3 === 0 }) },
+          { number: `555-02${String(i % 100).padStart(2, '0')}`, type: 'landline', ...(i % 4 !== 3 && { consent: i % 2 === 0 }) },
         ],
       })),
     );

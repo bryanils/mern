@@ -4,7 +4,8 @@
 // two fields, and working with results in JavaScript.
 // From now on, return plain objects, not Mongoose documents. The checker
 // fails you if you don't.
-// Stuck? Look in docs/MONGO.md under Find, Shape results and Count.
+// Stuck? Look in docs/MONGO.md under Find, Shape results, Count,
+// Work with results and Update.
 import type { Types } from "mongoose";
 import { Account, Consumer } from "../apps/api/src/models";
 import { runLesson } from "./check";

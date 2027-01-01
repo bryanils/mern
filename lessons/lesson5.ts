@@ -4,7 +4,7 @@
 // point to consumers, and payments point to accounts.
 // Never put a query inside a loop.
 // Return plain objects.
-// Stuck? Look in docs/MONGO.md under Join.
+// Stuck? Look in docs/MONGO.md under Join and Work with results.
 import type { Types } from "mongoose";
 import { Account, Consumer, Payment } from "../apps/api/src/models";
 import { runLesson } from "./check";

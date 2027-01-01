@@ -5,7 +5,8 @@
 // Several of these have an obvious answer that is wrong. Read each
 // question twice.
 // Return plain objects.
-// Stuck? Look in docs/MONGO.md under Find and Arrays.
+// Stuck? Look in docs/MONGO.md under Find, Arrays, Shape results
+// and Work with results.
 import type { Types } from "mongoose";
 import { Account, Consumer } from "../apps/api/src/models";
 import { runLesson } from "./check";

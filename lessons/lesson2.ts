@@ -2,6 +2,7 @@
 // a query, save, then run: bun lesson2
 // Do them in any order. The fields are in apps/api/src/models/index.ts.
 // Money is in cents.
+// Stuck? Look in docs/MONGO.md under Find, Arrays and Shape results.
 import type { Types } from "mongoose";
 import { Account, Consumer } from "../apps/api/src/models";
 import { runLesson } from "./check";

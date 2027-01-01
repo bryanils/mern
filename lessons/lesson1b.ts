@@ -1,5 +1,6 @@
 // Lesson 1b: every way to say "not" about one plain field.
 // Replace each `// your line here`, save, then run: bun lesson1b
+// Stuck? Look in docs/MONGO.md under Find.
 //
 // Real records:
 //
@@ -21,7 +22,7 @@ type Id = Types.ObjectId;
 // ---------------------------------------------------------------------
 // PART A: it is not this
 //
-//   color: { $ne: "red" }          finds Ben, Cy and Di
+//   Color is not red               Ben, Cy and Di
 //
 // Di counts. She has no color, so her color is not red.
 // ---------------------------------------------------------------------
@@ -58,9 +59,7 @@ async function middleIsNotRose(agencyId: Id): Promise<any> {
 // ---------------------------------------------------------------------
 // PART B: it is none of these
 //
-//   color: { $nin: ["red", "blue"] }     finds Cy and Di
-//
-// $nin means "not in this list".
+//   Color is not red and not blue  Cy and Di
 // ---------------------------------------------------------------------
 
 // 4. Consumers whose first name is not Ana and not Omar.
@@ -85,7 +84,7 @@ async function notKimColeOrShah(agencyId: Id): Promise<any> {
 // ---------------------------------------------------------------------
 // PART C: it was never filled in
 //
-//   color: { $exists: false }      finds Di
+//   Has no color line              Di
 //
 // There is no value to compare here. You only ask if the line is there.
 // ---------------------------------------------------------------------
@@ -102,11 +101,10 @@ async function hasNoMiddle(agencyId: Id): Promise<any> {
 // ---------------------------------------------------------------------
 // PART D: it does not contain this
 //
-//   color: /e/                     finds Ana, Ben and Cy (red, blue, green)
-//   color: { $not: /l/ }           finds Ana, Cy and Di
+//   Color has an e in it           Ana, Ben and Cy (red, blue, green)
+//   Color has no l in it           Ana, Cy and Di
 //
-// $ne needs a whole value. For part of a word, put $not around the
-// pattern.
+// This is about part of a word, not the whole value.
 // ---------------------------------------------------------------------
 
 // 7. Consumers with no lowercase r anywhere in their first name.
@@ -122,9 +120,9 @@ async function noRInFirst(agencyId: Id): Promise<any> {
 async function noAInLast(agencyId: Id): Promise<any> {
   const recs = await Consumer.find({
     agencyId,
-    // your line here
   });
-  return recs;
+  const names = recs.filter((x) => !(x.lastName.includes("a")));
+  return names;
 }
 
 void runLesson(

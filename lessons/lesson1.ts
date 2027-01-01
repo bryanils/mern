@@ -1,5 +1,6 @@
 // Lesson 1: reading data. Replace each `return null` with a query, save,
 // then run: bun lesson1
+// Stuck? Look in docs/MONGO.md under Find, Arrays and Shape results.
 import type { Types } from "mongoose";
 import { Account, Agency, Consumer } from "../apps/api/src/models";
 import { runLesson } from "./check";

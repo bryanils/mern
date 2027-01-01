@@ -36,7 +36,8 @@ export async function loadQuestions(agencyId: Types.ObjectId, Account: Model<any
   const hasPhone = (...numbers: string[]) =>
     consumers.filter((c) => c.phones.some((p: any) => numbers.includes(p.number)));
   const consents = (c: any, type?: string) => c.phones.some((p: any) => p.consent && (!type || p.type === type));
-  const refuses = (c: any, type?: string) => c.phones.some((p: any) => !p.consent && (!type || p.type === type));
+  const saidNo = (c: any, type?: string) => c.phones.some((p: any) => p.consent === false && (!type || p.type === type));
+  const neverAsked = (p: any) => !('consent' in p);
 
   const account = (accountNumber: string) => accounts.find((a) => a.accountNumber === accountNumber);
   const owner = (a: any) => consumers.find((c) => same(c._id, a.consumerId));
@@ -81,11 +82,13 @@ export async function loadQuestions(agencyId: Types.ObjectId, Account: Model<any
     // Lesson 2b
     noneIsThisNumber: records(consumers.filter((c) => !hasPhone('555-0110').includes(c))),
     noneSaidYes: records(consumers.filter((c) => !consents(c))),
-    noneSaidNo: records(consumers.filter((c) => !refuses(c))),
-    oneSaidNo: records(consumers.filter((c) => refuses(c))),
+    noneSaidNo: records(consumers.filter((c) => !saidNo(c))),
+    oneSaidNo: records(consumers.filter((c) => saidNo(c))),
     noneOfTheseNumbers: records(consumers.filter((c) => !hasPhone('555-0107', '555-0213').includes(c))),
-    mobileSaidNo: records(consumers.filter((c) => refuses(c, 'mobile'))),
-    landlineSaidNo: records(consumers.filter((c) => refuses(c, 'landline'))),
+    mobileSaidNo: records(consumers.filter((c) => saidNo(c, 'mobile'))),
+    landlineNoConsent: records(consumers.filter((c) => c.phones.some((p: any) => p.type === 'landline' && !p.consent))),
+    noneWereAsked: records(consumers.filter((c) => c.phones.every(neverAsked))),
+    oneNotAsked: records(consumers.filter((c) => c.phones.some(neverAsked))),
 
     // Lesson 3
     dueFirst: exact(

@@ -10,5 +10,5 @@
     "types": ["node", "vitest/globals"],
     "paths": { "@api/*": ["./apps/api/src/*"] }
   },
-  "include": ["apps/api", "lessons", "tests", "challenge/api"]
+  "include": ["apps/api", "lessons", "book", "tests", "challenge/api"]
 }

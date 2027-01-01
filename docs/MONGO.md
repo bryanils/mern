@@ -4,7 +4,7 @@ Every query here runs on this app's data. Results marked `=>` are real output fr
 
 **Try them:** keep `bun dev` running, paste any example into `apps/api/scripts/playground.ts` inside `console.log(...)`, then run `bun play`. `agencyId` and all the models are already set up there. If an update messes up your data, restart `bun dev` to reset it.
 
-Jump to: [Find](#find) · [Arrays](#arrays) · [Shape results](#shape-results) · [Count](#count) · [Join](#join) · [Create](#create) · [Update](#update) · [Delete](#delete) · [Aggregate](#aggregate) · [Transactions](#transactions) · [Indexes](#indexes) · [Debugging](#debugging) · [Design](#design)
+Jump to: [Find](#find) · [Arrays](#arrays) · [Shape results](#shape-results) · [Count](#count) · [Work with results](#work-with-results) · [Join](#join) · [Create](#create) · [Update](#update) · [Delete](#delete) · [Aggregate](#aggregate) · [Transactions](#transactions) · [Indexes](#indexes) · [Debugging](#debugging) · [Design](#design)
 
 ## Find
 
@@ -14,6 +14,10 @@ The key is the field. The value is what it must equal, or a `$` rule.
 // WHERE agency_id = ? AND status = 'settled'
 await Account.find({ agencyId, status: 'settled' }).lean();
 // => 66 documents
+
+// Several fields in one filter: every one must be true. WHERE ... AND ... AND ...
+await Account.find({ agencyId, status: 'active', balanceCents: { $lt: 100_000 } }).lean();
+// => 11 documents
 
 // One document, or null if there is no match
 await Account.findOne({ agencyId, accountNumber: 'AC-00010' }).select('accountNumber status balanceCents -_id').lean();
@@ -27,7 +31,11 @@ await Account.find({ agencyId, status: { $ne: 'settled' } }).lean();
 await Account.find({ agencyId, balanceCents: { $gt: 400_000 } }).lean();
 // => 14 documents
 
-// Date range: due in the first three days of January 2027
+// Two rules on one field go inside the same { }
+await Account.find({ agencyId, balanceCents: { $gte: 300_000, $lte: 350_000 } }).lean();
+// => 19 documents
+
+// Date range: due in the first three days of January 2027. To include all of the last day, stop before the next one.
 await Account.find({ agencyId, dueDate: { $gte: new Date('2027-01-01'), $lt: new Date('2027-01-04') } }).lean();
 // => 60 documents
 
@@ -35,21 +43,66 @@ await Account.find({ agencyId, dueDate: { $gte: new Date('2027-01-01'), $lt: new
 await Account.find({ agencyId, accountNumber: { $in: ['AC-00001', 'AC-00002', 'AC-99999'] } }).lean();
 // => 2 documents
 
+// None of the values in a list: WHERE status NOT IN (...)
+await Account.find({ agencyId, status: { $nin: ['settled', 'active'] } }).lean();
+// => 67 documents
+
 // OR across different fields
 await Account.find({ agencyId, $or: [{ status: 'settled' }, { balanceCents: { $lt: 60_000 } }] }).lean();
 // => 73 documents
 
+// OR on one field, plus a condition that always applies: active, and due either before January 2 or from January 10 on
+await Account.find({
+  agencyId,
+  status: 'active',
+  $or: [{ dueDate: { $lt: new Date('2027-01-02') } }, { dueDate: { $gte: new Date('2027-01-10') } }],
+}).lean();
+// => 14 documents
+
 // Text starts with: WHERE last_name LIKE 'Ha%'
 await Consumer.find({ agencyId, lastName: /^Ha/ }).lean();
-// => 13 documents
+// => 3 documents
+
+// Text contains: WHERE last_name LIKE '%ar%'
+await Consumer.find({ agencyId, lastName: /ar/ }).lean();
+// => 6 documents
+
+// Text does not match a pattern. $ne only works on a whole value, so a pattern needs $not.
+await Consumer.find({ agencyId, lastName: { $not: /^Ha/ } }).lean();
+// => 97 documents
 
 // Compare two fields in the same document: nothing has been paid yet
 await Account.find({ agencyId, $expr: { $eq: ['$balanceCents', '$originalCents'] } }).lean();
 // => 34 documents
 
+// The same kind of comparison next to normal conditions: active, and something has been paid
+await Account.find({ agencyId, status: 'active', $expr: { $lt: ['$balanceCents', '$originalCents'] } }).lean();
+// => 50 documents
+
 // The field is missing from the document
 await Account.find({ agencyId, closedAt: { $exists: false } }).lean();
 // => 200 documents
+```
+
+| Rule | Means |
+|---|---|
+| `$gt` | more than |
+| `$gte` | this much or more |
+| `$lt` | less than |
+| `$lte` | this much or less |
+
+**Don't write the same field twice.** In `{ balanceCents: { $gte: 1 }, balanceCents: { $lte: 5 } }`, JavaScript keeps only the last one and the first rule is gone. Put both rules in one `{ }`.
+
+`$ne` and `$nin` also match documents that don't have the field. To leave those out, add `$exists: true`:
+
+```ts
+// The middle name is not Rose. People with no middle name are included.
+await Consumer.find({ agencyId, middleName: { $ne: 'Rose' } }).lean();
+// => 89 documents
+
+// Has a middle name, and it is not Rose
+await Consumer.find({ agencyId, middleName: { $exists: true, $ne: 'Rose' } }).lean();
+// => 23 documents
 ```
 
 In `$expr`, `'$balanceCents'` with a dollar sign means "the value of this field". You'll see that a lot in aggregation.
@@ -86,6 +139,51 @@ await Consumer.find({ agencyId, 'phones.type': 'landline', 'phones.consent': tru
 // => 67 documents
 ```
 
+### Saying "not" about an array
+
+First decide which one you mean: **none** of the items, or **at least one** item.
+
+| You want | Write |
+|---|---|
+| No item has this value | `'list.field': { $ne: value }` |
+| No item has any of these values | `'list.field': { $nin: [a, b] }` |
+| No item has the field at all | `'list.field': { $exists: false }` |
+| At least one item has the value `false` | `'list.field': false` |
+| At least one item follows a "not" rule | `list: { $elemMatch: { field: rule } }` |
+
+With a dot, `$ne`, `$nin` and `$exists: false` check every item. One bad item and the whole document is out. Inside `$elemMatch`, the same rules check one item at a time, and one good item is enough.
+
+```ts
+// NONE of the phones have this number
+await Consumer.find({ agencyId, 'phones.number': { $ne: '555-0142' } }).lean();
+// => 99 documents
+
+// NONE of the phones have either number
+await Consumer.find({ agencyId, 'phones.number': { $nin: ['555-0101', '555-0102'] } }).lean();
+// => 98 documents
+
+// AT LEAST ONE phone has a different number. Everyone's landline does, so this matches everyone.
+await Consumer.find({ agencyId, phones: { $elemMatch: { number: { $ne: '555-0142' } } } }).lean();
+// => 100 documents
+
+// NONE of the phones have an extension field
+await Consumer.find({ agencyId, 'phones.extension': { $exists: false } }).lean();
+// => 100 documents
+
+// ONE phone that is a mobile AND has no consent field
+await Consumer.find({ agencyId, phones: { $elemMatch: { type: 'mobile', consent: { $exists: false } } } }).lean();
+// => 33 documents
+```
+
+`consent` can be `true`, `false` or missing. Missing is not `false`:
+
+| Rule | `true` | `false` | missing |
+|---|---|---|---|
+| `false` | no | yes | no |
+| `{ $ne: true }` | no | yes | yes |
+| `{ $ne: false }` | yes | no | yes |
+| `{ $exists: false }` | no | no | yes |
+
 ## Shape results
 
 ```ts
@@ -109,7 +207,14 @@ await Account.find({ agencyId, status: 'delinquent' })
 //    { accountNumber: 'AC-00017', balanceCents: 176704 }
 //    { accountNumber: 'AC-00014', balanceCents: 150447 }
 
-// Page 3 with 10 per page. Simple, but slow on deep pages.
+// The one document at the top of a sort, not in a list
+await Account.findOne({ agencyId, status: 'delinquent' })
+  .sort({ balanceCents: 1 })
+  .select('accountNumber balanceCents -_id')
+  .lean();
+// => { accountNumber: 'AC-00104', balanceCents: 50657 }
+
+// Page 3 with 10 per page. Skip the first two pages. Simple, but slow on deep pages.
 await Account.find({ agencyId }).sort({ accountNumber: 1 }).skip(20).limit(10).lean();
 // => 10 documents
 
@@ -135,6 +240,40 @@ await Account.distinct('status', { agencyId });
 // => [ 'active', 'delinquent', 'settled' ]
 ```
 
+## Work with results
+
+`find` gives you a normal JavaScript array, so the rest is normal JavaScript. Put `await` first and store the result, then work on it.
+
+```ts
+const people = await Consumer.find({ agencyId, lastName: 'Haddad' }).sort({ firstName: 1 }).lean();
+
+// map: turn each record into something else
+people.map((p) => `${p.firstName} ${p.lastName}`);
+// => [ 'Bianca Haddad', 'Grace Haddad', 'Marcus Haddad' ]
+
+// filter: KEEP the records where this is true. It makes a new list and leaves the old one alone.
+people.filter((p) => p.firstName.startsWith('G')).map((p) => p.firstName);
+// => [ 'Grace' ]
+```
+
+```ts
+const accounts = await Account.find({ agencyId, status: 'active' }).select('balanceCents -_id').lean();
+
+// reduce: add up a list. sum starts at 0 and grows with each record.
+const total = accounts.reduce((sum, a) => sum + a.balanceCents, 0);
+
+total;
+// => 15854227
+
+// Average, rounded to the nearest cent
+Math.round(total / accounts.length);
+// => 236630
+```
+
+- Don't forget the `0` at the end of `reduce`. Without it, `sum` starts as the first record, which is an object and not a number.
+- To sort by last name and then first name, let Mongo do it: `.sort({ lastName: 1, firstName: 1 })`. `map` keeps that order.
+- `.sort()` on an array of strings goes from A to Z.
+
 ## Join
 
 `populate` swaps an id for the document it points to. It runs a second query.
@@ -144,10 +283,29 @@ await Account.findOne({ agencyId, accountNumber: 'AC-00004' })
   .select('accountNumber consumerId -_id')
   .populate('consumerId', 'firstName lastName -_id')
   .lean();
-// => { consumerId: { firstName: 'Dev', lastName: 'Cole' }, accountNumber: 'AC-00004' }
+// => { consumerId: { firstName: 'Priya', lastName: 'Kim' }, accountNumber: 'AC-00004' }
 ```
 
-The other direction, from an account to its payments, is just another query:
+You can also do it yourself in two queries. Get the first document, then use the id stored in it:
+
+```ts
+// From an account to the person who owns it
+const account = await Account.findOne({ agencyId, accountNumber: 'AC-00004' }).lean();
+
+await Consumer.findOne({ agencyId, _id: account.consumerId }).select('firstName lastName -_id').lean();
+// => { firstName: 'Priya', lastName: 'Kim' }
+```
+
+```ts
+// From a person to the accounts they own
+const person = await Consumer.findOne({ agencyId, firstName: 'Priya', lastName: 'Kim' }).lean();
+
+await Account.find({ agencyId, consumerId: person._id }).select('accountNumber -_id').sort({ accountNumber: 1 }).lean();
+// => { accountNumber: 'AC-00004' }
+//    { accountNumber: 'AC-00104' }
+```
+
+From an account to its payments works the same way:
 
 ```ts
 const account = await Account.findOne({ agencyId, accountNumber: 'AC-00004' }).lean();
@@ -165,6 +323,49 @@ const accounts = await Account.find({ agencyId }).sort({ accountNumber: 1 }).lim
 
 await Payment.countDocuments({ accountId: { $in: accounts.map((a) => a._id) } });
 // => 133
+```
+
+### Filter by something in the other collection
+
+An account stores only the consumer's id, not the name. Asking the account for the name finds nothing, with no error:
+
+```ts
+await Account.find({ agencyId, 'consumerId.lastName': 'Haddad' }).lean();
+// => 0 documents
+```
+
+`populate` doesn't help, because it runs after the accounts have been picked. Start from the collection that has the field, collect the ids, then use `$in`:
+
+```ts
+// Accounts that belong to anyone named Haddad
+const haddadIds = await Consumer.distinct('_id', { agencyId, lastName: 'Haddad' });
+
+await Account.find({ agencyId, consumerId: { $in: haddadIds } }).lean();
+// => 6 documents
+
+// Accounts that have had a payment of exactly $75
+const paidIds = await Payment.distinct('accountId', { agencyId, amountCents: 7_500 });
+
+await Account.find({ agencyId, _id: { $in: paidIds } }).lean();
+// => 34 documents
+```
+
+Conditions on the account go in the second query, next to the `$in`.
+
+### Change the shape of joined results
+
+After `populate`, `consumerId` is the whole person. Use `map` to build the object you want:
+
+```ts
+const smallest = await Account.find({ agencyId, status: 'active' })
+  .sort({ balanceCents: 1 })
+  .limit(2)
+  .populate('consumerId', 'firstName lastName')
+  .lean();
+
+smallest.map((a) => ({ owner: a.consumerId.firstName, owes: a.balanceCents }));
+// => { owner: 'Marcus', owes: 38869 }
+//    { owner: 'Ana', owes: 50000 }
 ```
 
 ## Create
@@ -210,6 +411,19 @@ await Account.findOneAndUpdate(
 ).select('accountNumber balanceCents -_id').lean();
 // => { accountNumber: 'AC-00010', balanceCents: 117771 }
 ```
+
+Or load it, change it in JavaScript, and save it. Leave off `.lean()`, because a plain object has no `.save()`:
+
+```ts
+const account = await Account.findOne({ agencyId, accountNumber: 'AC-00010' });
+account.balanceCents -= 1_000;
+await account.save();
+
+account.balanceCents;
+// => 117771
+```
+
+If two requests do this at the same moment, one change can be lost. `$inc` doesn't have that problem.
 
 Always look at `matchedCount` and `modifiedCount`. `matchedCount: 0` means your filter found nothing, and Mongo does **not** treat that as an error.
 
@@ -311,9 +525,9 @@ await Account.aggregate([
   { $unwind: '$consumer' },
   { $project: { _id: 0, name: { $concat: ['$consumer.firstName', ' ', '$consumer.lastName'] }, owed: 1 } },
 ]);
-// => { owed: 852124, name: 'Ana Kim' }
-//    { owed: 829862, name: 'Dev Haddad' }
-//    { owed: 812348, name: 'Ana Brooks' }
+// => { owed: 852124, name: 'Elena Kim' }
+//    { owed: 829862, name: 'Kurt Bennett' }
+//    { owed: 812348, name: 'Bianca Haddad' }
 
 // How many phones of each type have consent? $unwind makes one document per phone.
 await Consumer.aggregate([

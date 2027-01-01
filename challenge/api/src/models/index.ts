@@ -16,7 +16,8 @@ const phoneSchema = new Schema(
   {
     number: { type: String, required: true },
     type: { type: String, enum: ['mobile', 'landline'], required: true },
-    consent: { type: Boolean, default: false },
+    // Missing means nobody has asked yet.
+    consent: { type: Boolean },
   },
   { _id: false },
 );

@@ -10,6 +10,8 @@ Start with [TICKETS.md](TICKETS.md).
 
 ## Learning Mongo
 
+**Start here:** [book/](book) has eight lessons based on The Little MongoDB Book. Each folder has a `read.md` and a `quiz.ts`. Run the quizzes with `bun book1` to `bun book8`.
+
 - [lessons/lesson1.ts](lessons/lesson1.ts): short exercises. Check them with `bun lesson1`
 - [lessons/lesson1b.ts](lessons/lesson1b.ts): every way to say "not" about one field. Check them with `bun lesson1b`
 - [lessons/lesson2.ts](lessons/lesson2.ts): ten more at the same level. Check them with `bun lesson2`
