@@ -48,10 +48,12 @@ export async function seed(accountsPerAgency = 200) {
     const activity: { agencyId: Types.ObjectId; accountId: Types.ObjectId; type: 'payment'; message: string }[] = [];
     for (let i = 0; i < accountsPerAgency; i++) {
       const status = ACCOUNT_STATUSES[i % 3]!;
-      const originalCents = 50_000 + ((i * 7_919) % 400_000);
+      // AC-00198 is settled with two payments over $4,000. Lesson 5 question 7 needs one account like that.
+      const twoBig = i === 197 ? [405_000, 410_000] : null;
+      const originalCents = twoBig ? 815_000 : 50_000 + ((i * 7_919) % 400_000);
       // Settled accounts are paid in full. Others have made 0 to 3 payments.
       const amounts =
-        status === 'settled' ? [originalCents] : Array.from({ length: i % 4 }, (_, n) => 2_500 * (n + 1));
+        twoBig ? twoBig : status === 'settled' ? [originalCents] : Array.from({ length: i % 4 }, (_, n) => 2_500 * (n + 1));
       const account = new Account({
         agencyId,
         consumerId: consumers[i % consumers.length]!._id,

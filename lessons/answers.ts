@@ -43,6 +43,7 @@ export async function loadQuestions(agencyId: Types.ObjectId, Account: Model<any
   const owner = (a: any) => consumers.find((c) => same(c._id, a.consumerId));
   const paidOn = (accountNumber: string) =>
     payments.filter((p) => same(p.accountId, account(accountNumber)._id)).sort(by('amountCents'));
+  const bigPayments = (a: any) => payments.filter((p) => same(p.accountId, a._id) && p.amountCents > 400_000).length;
   const kimAccounts = accounts.filter((a) => owner(a).lastName === 'Kim');
 
   const afterPayment = account('AC-00001').balanceCents - 2_500;
@@ -204,9 +205,8 @@ export async function loadQuestions(agencyId: Types.ObjectId, Account: Model<any
       consumerId: pick([owner(account('AC-00042'))], 'firstName', 'lastName')[0],
     }),
     kimAccounts: records(kimAccounts),
-    bigPayers: records(
-      accounts.filter((a) => payments.some((p) => same(p.accountId, a._id) && p.amountCents > 400_000)),
-    ),
+    // Empty when no account has two big payments, so old data asks for a restart instead of passing a wrong answer.
+    bigPayers: records(accounts.some((a) => bigPayments(a) > 1) ? accounts.filter((a) => bigPayments(a) === 1) : []),
     cantContact: records(notSettled.filter((a) => !consents(owner(a)))),
     kimsOwe: exact(total(kimAccounts, 'balanceCents')),
     callFirst: exact(

@@ -105,7 +105,7 @@ async function withOwner(agencyId: Id): Promise<any> {
   .select("accountNumber consumerId -_id")
   .populate("consumerId", "firstName lastName -_id")
   .lean();
-  console.log(rec);
+  //console.log(rec);
   return rec;
 }
 
@@ -114,44 +114,85 @@ async function kimAccounts(agencyId: Id): Promise<any> {
   // Step 1: find the consumers. There is more than one.
   const consumers = await Consumer.find({
     agencyId,
-    // your line here
+    lastName: "Kim"
   }).lean();
-
+  //console.log(consumers);
   // Step 2: find the accounts of all those consumers. Write this query yourself.
-  const recs = null;
-  return recs;
-}
-
-// 7. Accounts that have had a single payment of more than $4,000.
-async function bigPayers(agencyId: Id): Promise<any> {
-  // Step 1: find the payments. There is more than one.
-  const payments = await Payment.find({
+  const ids = consumers.map((x) => x._id);
+  const recs = await Account.find({
     agencyId,
-    // your line here
+    consumerId: {$in: ids}
   }).lean();
-
-  // Step 2: find the accounts those payments belong to. Write this query yourself.
-  const recs = null;
+  //console.log(recs);
   return recs;
 }
 
-// 8. Accounts that are not settled, where the consumer has not given
-//    consent on any phone.
-async function cantContact(agencyId: Id): Promise<any> {
-  // Step 1: write this query yourself.
+// 7. Accounts that have had exactly one payment of more than $4,000.
+//    Two or more of those rules the account out. Smaller payments don't count.
+async function bigPayers(agencyId: Id): Promise<any> {
+  // // Step 1: find the payments. There is more than one.
+  // const payments = await Payment.find({
+  //   agencyId,
+  //   amountCents: {$gt: 400000}
+  // })
+  // .sort({amountCents: -1})
+  // .lean();
 
-  // Step 2: write this query yourself.
-  const recs = null;
+  // const ids = payments.map((x) => String(x.accountId));
+  // const once = ids.filter((x) => ids.indexOf(x) === ids.lastIndexOf(x));
+
+  // // Step 2: find the accounts those payments belong to. 
+  // const recs = await Account.find({
+  //   agencyId,
+  //   _id: {$in: once}
+  // }).lean();
+  // console.log("stop");
+  // const single = recs.map((x) => x);
+  // return recs;
+
+  const res = await Payment.aggregate([
+    {$match: {agencyId, amountCents: {$gt: 400000}}},
+    {$group: {_id: "$accountId", count:{ $sum:1 }}},
+    {$match: {count: {$eq: 1}}}
+  ]);
+
+  //console.log(res);
+
+  return res;
+}
+
+// 8. Accounts that are not settled, where the consumer has not given consent on any phone.
+async function cantContact(agencyId: Id): Promise<any> {
+  const recs = await Account.aggregate([
+    {$match: {agencyId, status: {$ne: "settled"}}},
+    {$lookup: {
+      from: "consumers", 
+      localField: "consumerId", 
+      foreignField: "_id",
+      as: "consumer"
+    }},
+    {$match: {"consumer.phones.consent": {$ne: true}}}
+  ]);
   return recs;
 }
 
 // 9. What do all the Kims owe together? Return the cents.
 async function kimsOwe(agencyId: Id): Promise<any> {
-  // Step 1: write this query yourself.
+  const kims = await Consumer.aggregate([
+    {$match:{agencyId, lastName: "Kim"}},
+    {$lookup: {
+      from: "accounts",
+      localField: "_id",
+      foreignField: "consumerId",
+      as: "accounts"
+    }},
+    {$unwind: "$accounts"},
+    {$group: {_id: "$accountId", 
+      owed: {$sum: "$accounts.balanceCents"}}}
+  ]);
+  console.log(kims);
 
-  // Step 2: write this query yourself.
-  const recs = null;
-  return recs;
+  return kims[0].owed;
 }
 
 // 10. The three largest delinquent accounts, largest first. Return each
