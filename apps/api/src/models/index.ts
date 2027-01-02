@@ -33,6 +33,8 @@ const consumerSchema = new Schema(
   { timestamps: true },
 );
 consumerSchema.index({ agencyId: 1, lastName: 1 });
+// Not stored. populate('accounts') finds the accounts whose consumerId is this _id.
+consumerSchema.virtual('accounts', { ref: 'Account', localField: '_id', foreignField: 'consumerId' });
 
 export const ACCOUNT_STATUSES = ['active', 'delinquent', 'settled'] as const;
 
@@ -52,6 +54,8 @@ accountSchema.index({ agencyId: 1, accountNumber: 1 }, { unique: true });
 // Account list: equality fields first, then the sort fields.
 accountSchema.index({ agencyId: 1, status: 1, dueDate: 1, _id: 1 });
 accountSchema.index({ agencyId: 1, dueDate: 1, _id: 1 });
+// Not stored. populate('payments') finds the payments whose accountId is this _id.
+accountSchema.virtual('payments', { ref: 'Payment', localField: '_id', foreignField: 'accountId' });
 
 // Payments and activity are separate collections because they grow without limit.
 const paymentSchema = new Schema(
@@ -84,3 +88,5 @@ export const Payment = model('Payment', paymentSchema);
 export const Activity = model('Activity', activitySchema);
 
 export type AccountDoc = InferSchemaType<typeof accountSchema> & { _id: Types.ObjectId };
+export type ConsumerDoc = InferSchemaType<typeof consumerSchema> & { _id: Types.ObjectId };
+export type PaymentDoc = InferSchemaType<typeof paymentSchema> & { _id: Types.ObjectId };

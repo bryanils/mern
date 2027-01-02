@@ -93,4 +93,4 @@ Leia fits the `$or`, but she isn't male, so she's out.
 - Commas mean AND. `$or` means OR.
 - A plain value means "is exactly this". A `{ $... }` is a rule.
 
-Now do the quiz: open `quiz.ts` in this folder, then run `bun book1`.
+Now do the quiz: open `quiz.ts` in this folder, then run `bun quiz1`.

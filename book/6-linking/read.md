@@ -59,7 +59,7 @@ It works in the other direction too. Start with the collection that has the fact
 
 ## Fill in the link
 
-`populate` swaps the id for the record it points to.
+`populate` swaps the id for the record it points to. The word in quotes must be a link on the record you start from. Here a task has `employee`, and an employee has `manager`. Those are the only two.
 
 ```ts
 await Task.findOne({ name: 'map the desert' })
@@ -100,4 +100,4 @@ long.reduce((total, task) => total + task.hours, 0);
 
 `total` starts at 0, and every task adds its hours.
 
-Now do the quiz: open `quiz.ts` in this folder, then run `bun book6`.
+Now do the quiz: open `quiz.ts` in this folder, then run `bun quiz6`.

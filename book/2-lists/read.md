@@ -71,4 +71,4 @@ await Unicorn.find({ loves: { $size: 3 } });
 | `{ $nin: ['x', 'y'] }` | does it contain neither? |
 | `{ $size: 2 }` | does it hold exactly 2 things? |
 
-Now do the quiz: open `quiz.ts` in this folder, then run `bun book2`.
+Now do the quiz: open `quiz.ts` in this folder, then run `bun quiz2`.

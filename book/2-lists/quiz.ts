@@ -1,42 +1,71 @@
 // Quiz 2: lists. Read read.md in this folder first.
-// Replace each `// your line here`, save, then run: bun book2
+// Replace each `// your line here`, save, then run: bun quiz2
 //
 //   { name: "Leia", gender: "f", loves: ["apple", "watermelon"] }
-import { check, done, Unicorn } from "../setup";
+import { runQuiz, Unicorn } from "../setup";
 
 // 1. Unicorns that love carrot.
-await check(1, Unicorn.find({
-  // your line here
-}));
+async function lovesCarrot(): Promise<any> {
+  const recs = await Unicorn.find({
+    // your line here
+  });
+  return recs;
+}
 
 // 2. Unicorns that love lemon or sugar.
-await check(2, Unicorn.find({
-  // your line here
-}));
+async function lovesLemonOrSugar(): Promise<any> {
+  const recs = await Unicorn.find({
+    // your line here
+  });
+  return recs;
+}
 
 // 3. Unicorns that don't love apple.
-await check(3, Unicorn.find({
-  // your line here
-}));
+async function noApple(): Promise<any> {
+  const recs = await Unicorn.find({
+    // your line here
+  });
+  return recs;
+}
 
 // 4. Unicorns that love neither grape nor carrot.
-await check(4, Unicorn.find({
-  // your line here
-}));
+async function noGrapeNoCarrot(): Promise<any> {
+  const recs = await Unicorn.find({
+    // your line here
+  });
+  return recs;
+}
 
 // 5. Unicorns that love both grape and carrot.
-await check(5, Unicorn.find({
-  // your line here
-}));
+async function grapeAndCarrot(): Promise<any> {
+  const recs = await Unicorn.find({
+    // your line here
+  });
+  return recs;
+}
 
 // 6. Unicorns that love exactly one thing.
-await check(6, Unicorn.find({
-  // your line here
-}));
+async function lovesOneThing(): Promise<any> {
+  const recs = await Unicorn.find({
+    // your line here
+  });
+  return recs;
+}
 
 // 7. Male unicorns that don't love grape.
-await check(7, Unicorn.find({
-  // your line here
-}));
+async function malesNoGrape(): Promise<any> {
+  const recs = await Unicorn.find({
+    // your line here
+  });
+  return recs;
+}
 
-await done();
+await runQuiz({
+  lovesCarrot,
+  lovesLemonOrSugar,
+  noApple,
+  noGrapeNoCarrot,
+  grapeAndCarrot,
+  lovesOneThing,
+  malesNoGrape,
+});

@@ -1,6 +1,6 @@
 // SPOILERS. The right result for every lesson question, worked out in plain JavaScript.
 import type { Model, Types } from 'mongoose';
-import { Payment } from '../apps/api/src/models';
+import { Activity, Payment } from '../apps/api/src/models';
 
 export type Question = {
   want: any;
@@ -46,6 +46,59 @@ export async function loadQuestions(agencyId: Types.ObjectId, Account: Model<any
   const kimAccounts = accounts.filter((a) => owner(a).lastName === 'Kim');
 
   const afterPayment = account('AC-00001').balanceCents - 2_500;
+
+  // For questions that change data. Looks at every record afterwards, then puts them all back.
+  const collections = { accounts: Account, consumers: Consumer, payments: Payment, activity: Activity } as Record<string, Model<any>>;
+  const before: Record<string, any[]> = {};
+  for (const [name, Model] of Object.entries(collections)) before[name] = await Model.collection.find().toArray();
+  // Without ids and times, which Mongo fills in itself.
+  const text = ({ _id, __v, createdAt, updatedAt, ...rest }: any) =>
+    JSON.stringify(Object.fromEntries(Object.entries(rest).sort(([a], [b]) => (a < b ? -1 : 1))));
+  const after = (change: (data: Record<string, any[]>) => void, want: unknown = 'done'): Question => ({
+    ...exact(want),
+    verify: async () => {
+      const data = Object.fromEntries(Object.entries(before).map(([name, docs]) => [name, docs.map((d) => ({ ...d }))]));
+      change(data);
+      let wrong: string | null = null;
+      for (const [name, { collection }] of Object.entries(collections)) {
+        const now = await collection.find().toArray();
+        const expected = data[name]!.map(text);
+        const found = now.map(text);
+        const extra = found.find((t) => !expected.includes(t));
+        const missing = expected.find((t) => !found.includes(t));
+        if (extra) wrong ??= `this is in ${name} now, and should not be: ${extra.slice(0, 300)}`;
+        else if (missing) wrong ??= `this should be in ${name}, and is not: ${missing.slice(0, 300)}`;
+        else if (expected.length !== found.length) wrong ??= `${name} has ${found.length} records, should be ${expected.length}`;
+        const old = new Map(before[name]!.map((d) => [String(d._id), d]));
+        const added = now.filter((d) => !old.has(String(d._id))).map((d) => d._id);
+        if (added.length) await collection.deleteMany({ _id: { $in: added } });
+        const present = new Map(now.map((d) => [String(d._id), JSON.stringify(d)]));
+        for (const [id, d] of old)
+          if (present.get(id) !== JSON.stringify(d)) await collection.replaceOne({ _id: d._id }, d, { upsert: true });
+      }
+      return wrong;
+    },
+  });
+  const unchanged = (want: unknown) => after(() => {}, want);
+  const pay = (accountNumber: string, cents: number) => (data: Record<string, any[]>) => {
+    data.accounts!.find((a) => same(a._id, account(accountNumber)._id)).balanceCents -= cents;
+  };
+  const person = (data: Record<string, any[]>, number: string) =>
+    data.consumers!.find((c) => same(c._id, hasPhone(number)[0]._id));
+  const note = (message: string) => ({ agencyId, accountId: account('AC-00001')._id, type: 'note', message });
+  const on8 = (a: any) => same(a.accountId, account('AC-00008')._id);
+
+  const accountsOf = (test: (c: any) => boolean) => accounts.filter((a) => test(owner(a)));
+  const marcus = consumers.find((c) => fullName(c) === 'Marcus Cole');
+  const phones = consumers.flatMap((c) => c.phones);
+  const mobiles = (consent: boolean) => phones.filter((p) => p.type === 'mobile' && p.consent === consent).length;
+  const between = (from: number, to: number) => ({
+    _id: from,
+    count: delinquent.filter((a) => a.balanceCents >= from && a.balanceCents < to).length,
+  });
+  const balances = active.map((a) => a.balanceCents);
+  const days = [...new Set(accounts.map((a) => a.dueDate.toISOString()))];
+  const paid = new Set(payments.map((p) => String(p.accountId)));
 
   return {
     // Lesson 1
@@ -145,7 +198,7 @@ export async function loadQuestions(agencyId: Types.ObjectId, Account: Model<any
     ownerOf: exact(owner(account('AC-00042'))),
     marcusAccounts: records(accounts.filter((a) => fullName(owner(a)) === 'Marcus Cole')),
     paymentsOn: exact(pick(paidOn('AC-00008'), 'amountCents')),
-    totalPaid: exact(total(paidOn('AC-00012'), 'amountCents')),
+    totalPaid: exact(total(paidOn('AC-00016'), 'amountCents')),
     withOwner: exact({
       accountNumber: 'AC-00042',
       consumerId: pick([owner(account('AC-00042'))], 'firstName', 'lastName')[0],
@@ -163,5 +216,100 @@ export async function loadQuestions(agencyId: Types.ObjectId, Account: Model<any
         balanceCents: a.balanceCents,
       })),
     ),
+
+    // Lesson 5b
+    marcusFilled: exact({ ...marcus, accounts: accountsOf((c) => c === marcus) }),
+    priyaAccounts: records(accountsOf((c) => fullName(c) === 'Priya Kim')),
+    paymentsInside: records(paidOn('AC-00008')),
+    ownerName: exact(fullName(owner(account('AC-00010')))),
+    biggestPaymentAccount: exact(
+      accounts.find((a) => same(a._id, payments.toSorted(by('amountCents', -1))[0].accountId)).accountNumber,
+    ),
+    allColeAccounts: records(accountsOf((c) => c.lastName === 'Cole')),
+
+    // Lesson 6
+    takeTen: after(pay('AC-00010', 1_000), account('AC-00010').balanceCents - 1_000),
+    onlyIfEnough: unchanged(false),
+    howManyMatched: unchanged(0),
+    addPhone: after((data) => {
+      const c = person(data, '555-0101');
+      c.phones = [...c.phones, { number: '555-7777', type: 'mobile', consent: true }];
+    }),
+    giveConsent: after((data) => {
+      const c = person(data, '555-0101');
+      c.phones = c.phones.map((p: any) => (p.number === '555-0101' ? { ...p, consent: true } : p));
+    }),
+    dropLandline: after((data) => {
+      const c = person(data, '555-0102');
+      c.phones = c.phones.filter((p: any) => p.type !== 'landline');
+    }),
+    removeMiddle: after((data) => {
+      delete person(data, '555-0100').middleName;
+    }),
+    addIfMissing: after((data) => data.consumers!.push({ agencyId, firstName: 'Nora', lastName: 'Quill', phones: [] })),
+    twoNotes: after((data) => data.activity!.push(note('Called'), note('Left a voicemail'))),
+    deleteHistory: after((data) => {
+      data.activity = data.activity!.filter((a) => !on8(a));
+    }, before.activity!.filter(on8).length),
+    deleteOneNote: after((data) => {
+      data.activity = data.activity!.filter((a) => !(on8(a) && a.message === 'Payment of 2500 cents posted'));
+    }),
+    payTogether: after((data) => {
+      pay('AC-00001', 500)(data);
+      data.activity!.push(note('Paid $5'));
+    }),
+    undoAll: unchanged('done'),
+
+    // Lesson 7
+    perStatus: exact(
+      ['active', 'delinquent', 'settled'].map((status) => {
+        const group = accounts.filter((a) => a.status === status);
+        return { _id: status, count: group.length, balance: total(group, 'balanceCents') };
+      }),
+    ),
+    activeNumbers: exact({
+      average: total(active, 'balanceCents') / active.length,
+      smallest: Math.min(...balances),
+      largest: Math.max(...balances),
+    }),
+    mobilesPerAnswer: exact([false, true].map((consent) => ({ _id: consent, count: mobiles(consent) }))),
+    balanceRanges: exact([between(0, 100_000), between(100_000, 200_000), between(200_000, 500_000)]),
+    busyDays: exact(
+      days
+        .map((day) => ({ _id: day, owed: total(accounts.filter((a) => a.dueDate.toISOString() === day), 'balanceCents') }))
+        .filter((d) => d.owed > 3_500_000)
+        .sort(by('owed', -1)),
+    ),
+    topFive: exact(
+      consumers
+        .map((c) => ({ name: fullName(c), owed: total(accountsOf((o) => o === c), 'balanceCents') }))
+        .sort(by('owed', -1))
+        .slice(0, 5),
+    ),
+
+    // Lesson 8
+    howManyKims: exact(consumers.filter((c) => c.lastName === 'Kim').length),
+    emptyList: records(delinquent),
+    tooMany: records(accounts.filter((a) => a.balanceCents >= 100_000 && a.balanceCents <= 200_000)),
+    textId: exact(total(accounts, 'balanceCents')),
+    totalTooHigh: exact(total(accounts.filter((a) => paid.has(String(a._id))), 'balanceCents')),
+    oldValue: after(pay('AC-00010', 1_000), account('AC-00010').balanceCents - 1_000),
+    nothingChanged: after(pay('AC-00010', account('AC-00010').balanceCents - 10_000)),
+    tenAtOnce: after(pay('AC-00001', 5_000)),
+    duplicate: unchanged(11_000),
+    badId: exact('bad id'),
+
+    // Lesson 9
+    firstPhoneYes: records(consumers.filter((c) => c.phones[0].consent)),
+    noMiddleNull: records(consumers.filter((c) => !c.middleName)),
+    afterLastSeen: exact(accounts.toSorted(by('accountNumber')).slice(50, 60)),
+    recordsRead: exact(everyAccount.length),
+    withIndex: exact(1),
+    indexOrder: exact('b'),
+    wherePhones: exact('inside'),
+    wherePayments: exact('separate'),
+    largestDocument: exact(16),
+    whoChecks: exact('mongoose'),
+    whoseDatabase: exact('DocumentDB'),
   } satisfies Record<string, Question>;
 }

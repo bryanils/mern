@@ -8,6 +8,8 @@ Jump to: [Find](#find) · [Arrays](#arrays) · [Shape results](#shape-results) �
 
 ## Find
 
+*Practice: lessons 1, 1b, 2, 4 and 9, quiz 1.*
+
 The key is the field. The value is what it must equal, or a `$` rule.
 
 ```ts
@@ -111,6 +113,8 @@ In `$expr`, `'$balanceCents'` with a dollar sign means "the value of this field"
 
 ## Arrays
 
+*Practice: lessons 2b, 4 and 9, quizzes 2 and 3.*
+
 `phones` is an array inside each consumer.
 
 ```ts
@@ -186,6 +190,8 @@ await Consumer.find({ agencyId, phones: { $elemMatch: { type: 'mobile', consent:
 
 ## Shape results
 
+*Practice: lessons 1, 2, 3 and 9, quiz 4.*
+
 ```ts
 // Choose fields, sort, limit. -1 is descending and 1 is ascending.
 await Account.find({ agencyId, status: 'active' })
@@ -227,6 +233,8 @@ await Account.find({ agencyId, accountNumber: { $gt: 'AC-00020' } }).sort({ acco
 
 ## Count
 
+*Practice: lesson 3, quiz 4.*
+
 ```ts
 await Account.countDocuments({ agencyId, status: 'delinquent' });
 // => 67
@@ -241,6 +249,8 @@ await Account.distinct('status', { agencyId });
 ```
 
 ## Work with results
+
+*Practice: lessons 3, 4 and 5b.*
 
 `find` gives you a normal JavaScript array, so the rest is normal JavaScript. Put `await` first and store the result, then work on it.
 
@@ -276,7 +286,37 @@ Math.round(total / accounts.length);
 
 ## Join
 
-`populate` swaps an id for the document it points to. It runs a second query.
+*Practice: lessons 5 and 5b, quiz 6.*
+
+`populate` fetches the records linked to the one you start from, and puts them inside it.
+
+**The word in quotes must be a link in the schema of the collection you start from.** These are all of them:
+
+| You start from | You write | You get, inside it |
+|---|---|---|
+| `Consumer` | `.populate('accounts')` | that person's accounts, a list |
+| `Account` | `.populate('consumerId')` | the person who owns it |
+| `Account` | `.populate('payments')` | its payments, a list |
+| `Payment` | `.populate('accountId')` | the account it was paid on |
+
+All of them also have `agencyId`. Any other word gives the error `Cannot populate path ... because it is not in your schema`.
+
+Start from a person and get their accounts:
+
+```ts
+const person = await Consumer.findOne({ agencyId, firstName: 'Priya', lastName: 'Kim' })
+  .populate<{ accounts: AccountDoc[] }>('accounts')
+  .lean();
+
+person!.accounts.map((a) => a.accountNumber);
+// => [ 'AC-00004', 'AC-00104' ]
+```
+
+You still get a person. The accounts are inside, in `person.accounts`.
+
+`<{ accounts: AccountDoc[] }>` is only for TypeScript. It says: after this, there is an `accounts` field, and it's a list of accounts. TypeScript can't work that out from the word in quotes. `AccountDoc`, `ConsumerDoc` and `PaymentDoc` come from `apps/api/src/models`.
+
+Start from an account and get its person. The second part picks the fields, like `select`:
 
 ```ts
 await Account.findOne({ agencyId, accountNumber: 'AC-00004' })
@@ -284,6 +324,25 @@ await Account.findOne({ agencyId, accountNumber: 'AC-00004' })
   .populate('consumerId', 'firstName lastName -_id')
   .lean();
 // => { consumerId: { firstName: 'Priya', lastName: 'Kim' }, accountNumber: 'AC-00004' }
+```
+
+How does it know where to look? The links are written in `apps/api/src/models/index.ts`:
+
+```ts
+// On the account. The id is stored, and ref names the collection it belongs to.
+consumerId: { type: ObjectId, ref: 'Consumer', required: true }
+
+// On the consumer. Nothing is stored. It says: the Accounts whose consumerId is my _id.
+consumerSchema.virtual('accounts', { ref: 'Account', localField: '_id', foreignField: 'consumerId' });
+```
+
+When you start from several people, each one has their own list. `flatMap` joins them into one:
+
+```ts
+const haddads = await Consumer.find({ agencyId, lastName: 'Haddad' }).populate<{ accounts: AccountDoc[] }>('accounts').lean();
+
+haddads.flatMap((c) => c.accounts).length;
+// => 6
 ```
 
 You can also do it yourself in two queries. Get the first document, then use the id stored in it:
@@ -334,7 +393,7 @@ await Account.find({ agencyId, 'consumerId.lastName': 'Haddad' }).lean();
 // => 0 documents
 ```
 
-`populate` doesn't help, because it runs after the accounts have been picked. Start from the collection that has the field, collect the ids, then use `$in`:
+`populate('consumerId')` doesn't help, because it runs after the accounts have been picked. Start from the collection that has the field, collect the ids, then use `$in`:
 
 ```ts
 // Accounts that belong to anyone named Haddad
@@ -354,7 +413,7 @@ Conditions on the account go in the second query, next to the `$in`.
 
 ### Change the shape of joined results
 
-After `populate`, `consumerId` is the whole person. Use `map` to build the object you want:
+These start from accounts. After `populate('consumerId')`, `consumerId` is the whole person. Use `map` to build the object you want:
 
 ```ts
 const smallest = await Account.find({ agencyId, status: 'active' })
@@ -369,6 +428,8 @@ smallest.map((a) => ({ owner: a.consumerId.firstName, owes: a.balanceCents }));
 ```
 
 ## Create
+
+*Practice: lesson 6, quiz 5.*
 
 ```ts
 const account = await Account.findOne({ agencyId, accountNumber: 'AC-00001' }).lean();
@@ -387,6 +448,8 @@ await Activity.countDocuments({ accountId: account._id, type: 'note' });
 ```
 
 ## Update
+
+*Practice: lessons 3, 6 and 8, quiz 5.*
 
 First argument: which documents. Second: what to change.
 
@@ -457,6 +520,16 @@ await Consumer.updateOne(who, { $pull: { phones: { type: 'landline' } } });
 //    { number: '555-9999', type: 'mobile', consent: true }
 ```
 
+Remove a field completely:
+
+```ts
+const grace = { agencyId, 'phones.number': '555-0106' };
+await Consumer.updateOne(grace, { $unset: { middleName: '' } });
+
+'middleName' in (await Consumer.findOne(grace).lean());
+// => false
+```
+
 Upsert, meaning update it or create it if it's missing:
 
 ```ts
@@ -470,14 +543,20 @@ await Consumer.updateOne(
 
 ## Delete
 
+*Practice: lesson 6, quiz 5.*
+
 ```ts
 await Activity.deleteMany({ agencyId, type: 'payment' });
 // => { deletedCount: 267 }
 ```
 
+`deleteOne` takes the same filter and deletes at most one.
+
 `deleteMany({})` deletes everything in the collection. Run the same filter with `find` or `countDocuments` first.
 
 ## Aggregate
+
+*Practice: lessons 7 and 8, quiz 7.*
 
 A pipeline is a list of steps. Each step's output feeds the next. Use it for totals, grouping and joins.
 
@@ -495,6 +574,7 @@ await Account.aggregate([
 
 - `_id` in `$group` is what you group by. It has nothing to do with document ids.
 - `{ $sum: 1 }` counts. `{ $sum: '$balanceCents' }` adds up a field.
+- `$avg`, `$min` and `$max` work the same way: `{ $avg: '$balanceCents' }`.
 
 ```ts
 // One total for everything: group by null
@@ -558,6 +638,8 @@ Three things that bite people:
 
 ## Transactions
 
+*Practice: lesson 6.*
+
 Use one when several documents must all change, or none.
 
 ```ts
@@ -578,6 +660,8 @@ await mongoose.connection.transaction(async (session) => {
 
 ## Indexes
 
+*Practice: lessons 8 and 9, quiz 8.*
+
 Without a useful index, Mongo reads every document. `explain` shows you:
 
 ```ts
@@ -591,6 +675,17 @@ await Account.find({ agencyId, accountNumber: 'AC-00010' }).explain('executionSt
 ```
 
 `stats` is a small helper in the playground that prints the useful parts:
+
+Without the helper, the same numbers are in the report itself:
+
+```ts
+const report = await Account.find({ agencyId, accountNumber: 'AC-00020' }).explain('executionStats');
+
+report.executionStats.totalDocsExamined;
+// => 1
+```
+
+`stats` shows:
 
 - `returned`: documents you got
 - `keys` and `docs`: index entries and documents it read. You want these close to `returned`.
@@ -608,7 +703,20 @@ That also helps a query on `agencyId` alone, but not one on `status` alone. Thin
 
 `{ unique: true }` blocks duplicates, even when two requests arrive together. The loser gets error code `11000`. Checking first and then inserting can't promise that.
 
+```ts
+const { _id, ...copy } = await Account.findOne({ agencyId, accountNumber: 'AC-00020' }).lean();
+
+try {
+  await Account.create(copy);
+} catch (error) {
+  error.code;
+  // => 11000
+}
+```
+
 ## Debugging
+
+*Practice: lesson 8.*
 
 | What you see | Look for |
 |---|---|
@@ -624,6 +732,13 @@ That also helps a query on `agencyId` alone, but not one on `status` alone. Thin
 | `Cast to ObjectId failed` | a bad id reached the query. Validate it first |
 | Fast locally, slow in production | run `explain` and compare `keys` with `returned` |
 
+Check an id before you use it:
+
+```ts
+mongoose.isValidObjectId('not-an-id');
+// => false
+```
+
 See every query Mongoose sends:
 
 ```ts
@@ -633,6 +748,8 @@ mongoose.set('debug', true);
 Empty results? Remove filters one at a time until documents appear. The last one you removed is the problem. For a pipeline, run only the first stage, then add them back one by one.
 
 ## Design
+
+*Practice: lesson 9.*
 
 **Put it inside the document** when it's small, has a limit, and you always read it together. Example: a consumer's phones.
 

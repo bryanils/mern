@@ -1,49 +1,83 @@
 // Quiz 1: filters. Read read.md in this folder first.
-// Replace each `// your line here`, save, then run: bun book1
+// Replace each `// your line here`, save, then run: bun quiz1
 //
 //   { name: "Leia",  gender: "f", weight: 601, vampires: 33 }
 //   { name: "Nimue", gender: "f", weight: 540 }        <- no vampires line
-import { check, done, Unicorn } from "../setup";
+import { runQuiz, Unicorn } from "../setup";
 
 // 1. Male unicorns.
-await check(1, Unicorn.find({
-  // your line here
-}));
+async function maleUnicorns(): Promise<any> {
+  const recs = await Unicorn.find({
+    gender: "male"
+  });
+  console.log(recs);
+  return recs;
+}
 
 // 2. Female unicorns that weigh less than 600.
-await check(2, Unicorn.find({
-  // your line here
-}));
+async function lightFemales(): Promise<any> {
+  const recs = await Unicorn.find({
+    // your line here
+  });
+  return recs;
+}
 
 // 3. Unicorns that weigh from 600 to 700, including both.
-await check(3, Unicorn.find({
-  // your line here
-}));
+async function from600to700(): Promise<any> {
+  const recs = await Unicorn.find({
+    // your line here
+  });
+  return recs;
+}
 
 // 4. The unicorns named Leia, Pilot and Dunx.
-await check(4, Unicorn.find({
-  // your line here
-}));
+async function threeByName(): Promise<any> {
+  const recs = await Unicorn.find({
+    // your line here
+  });
+  return recs;
+}
 
 // 5. Unicorns that have a vampires line.
-await check(5, Unicorn.find({
-  // your line here
-}));
+async function hasVampires(): Promise<any> {
+  const recs = await Unicorn.find({
+    // your line here
+  });
+  return recs;
+}
 
 // 6. Everyone except Kenny.
-await check(6, Unicorn.find({
-  // your line here
-}));
+async function notKenny(): Promise<any> {
+  const recs = await Unicorn.find({
+    // your line here
+  });
+  return recs;
+}
 
 // 7. Unicorns that weigh less than 500 or more than 900.
-await check(7, Unicorn.find({
-  // your line here
-}));
+async function lightOrHeavy(): Promise<any> {
+  const recs = await Unicorn.find({
+    // your line here
+  });
+  return recs;
+}
 
 // 8. Female unicorns that either weigh more than 600 or killed more than
 //    50 vampires.
-await check(8, Unicorn.find({
-  // your line here
-}));
+async function strongFemales(): Promise<any> {
+  const recs = await Unicorn.find({
+    // your line here
+  });
+  return recs;
+}
 
-await done();
+await runQuiz({
+  maleUnicorns,
+  lightFemales,
+  from600to700,
+  threeByName,
+  hasVampires,
+  notKenny,
+  lightOrHeavy,
+  strongFemales,
+});

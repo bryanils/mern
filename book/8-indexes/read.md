@@ -78,4 +78,4 @@ When the sort field is in the right place, the records come out of the index alr
 
 Every index has to be updated each time you add or change a record, and it takes up space. Make them for the queries you actually run.
 
-Now do the quiz: open `quiz.ts` in this folder, then run `bun book8`.
+Now do the quiz: open `quiz.ts` in this folder, then run `bun quiz8`.

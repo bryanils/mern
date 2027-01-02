@@ -86,4 +86,4 @@ On a list field, it takes the values out of all the lists.
 
 In your app you'll often see `.lean()` at the end. It gives you plain objects, which is faster. Leave it off when you want to change the record and call `.save()`.
 
-Now do the quiz: open `quiz.ts` in this folder, then run `bun book4`.
+Now do the quiz: open `quiz.ts` in this folder, then run `bun quiz4`.

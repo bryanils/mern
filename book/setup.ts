@@ -57,10 +57,13 @@ await reset();
 
 const file = process.argv[1] ?? '';
 const lesson = basename(dirname(file));
-// The code of one question, to see if it still has its blank.
+// True while a question is still the way it was handed out. Comments don't count.
 const source = file.endsWith('.ts') ? readFileSync(file, 'utf8') : '';
-const isBlank = (number: number) =>
-  /your (line|steps) here/.test((source.split(new RegExp(`check\\(${number},`))[1] ?? '').split(/check\(\d+,/)[0]!);
+const isBlank = (name: string) => {
+  const body = (source.split(`async function ${name}(`)[1] ?? '').split('\n}')[0]!;
+  const code = body.replace(/\/\/.*$/gm, '').replace(/\s/g, '');
+  return /=(null|await\w+(\.collection)?(\.(find|findOne|aggregate|createIndex|lean)\((\{\}|\[\])?\))*);(console\.log\(.*\);)?return/.test(code);
+};
 
 const color = (code: number, text: string) => `\x1b[${code}m${text}\x1b[0m`;
 const plain = (value: unknown): any => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
@@ -129,35 +132,35 @@ async function problems(got: any, answer: Answer): Promise<string[]> {
   return [];
 }
 
-let passed = 0;
-let asked = 0;
-
-export async function check(number: number, answer?: unknown) {
-  asked++;
-  const label = `${number}.`;
-  try {
-    // Mongoose queries only run when awaited, so a blank one never runs.
-    if (isBlank(number)) {
-      if (answer instanceof Promise) await answer.catch(() => {});
-      console.log(color(90, `${label} not started`));
-      return;
-    }
-    const got = plain(await (typeof answer === 'function' ? answer() : answer));
+export async function runQuiz(questions: Record<string, () => Promise<any>>) {
+  // Results print last, so console.log output from the answers can't bury them.
+  const lines: string[] = [];
+  const names = Object.keys(questions);
+  let passed = 0;
+  for (const [index, name] of names.entries()) {
+    const number = index + 1;
+    const label = `${number}. ${name}`;
     const want = answers[lesson]?.[number];
     if (!want) throw new Error(`there is no question ${number} in ${lesson}`);
-    const wrong = got === undefined ? ['you returned nothing. Is there a return?'] : await problems(got, want);
-    if (!wrong.length) passed++;
-    const found = 'records' in want && Array.isArray(got) ? namesOf(got) : 'exact' in want ? show(Array.isArray(got) ? got.map(noId) : noId(got)) : '';
-    console.log(`${wrong.length ? color(31, `${label} FAILED`) : color(32, `${label} PASSED`)}${found && `  you got: ${found.slice(0, 400)}`}`);
-    for (const line of wrong) console.log(`   ${line}`);
-  } catch (err) {
-    console.log(`${color(31, `${label} ERROR`)}  ${(err as Error).message}`);
-  } finally {
-    await reset();
+    lines.push(''); // blank line between questions
+    try {
+      const returned = await questions[name]!();
+      if (isBlank(name)) throw new Error('blank');
+      const got = plain(returned);
+      const wrong = got === undefined ? ['your function returned nothing. Is there a return line at the end?'] : await problems(got, want);
+      if (!wrong.length) passed++;
+      lines.push(wrong.length ? color(31, `  FAILED  ${label}`) : color(32, `  PASSED  ${label}`));
+      const found = 'records' in want && Array.isArray(got) ? namesOf(got) : 'exact' in want ? show(Array.isArray(got) ? got.map(noId) : noId(got)) : '';
+      if (found) lines.push(`          you got: ${found.slice(0, 400)}`);
+      for (const line of wrong) lines.push(`          ${line}`);
+    } catch (err) {
+      if (isBlank(name)) lines.push(color(90, `  --      ${label}: not started`));
+      else lines.push(color(31, `  FAILED  ${label}`), `          ${(err as Error).message}`);
+    } finally {
+      await reset();
+    }
   }
-}
-
-export async function done() {
-  console.log(`\n${passed} of ${asked} passed`);
+  console.log(`\n${'='.repeat(60)}\n  RESULTS: ${passed} of ${names.length} passed\n${'='.repeat(60)}`);
+  console.log(`${lines.join('\n')}\n`);
   await mongoose.disconnect();
 }

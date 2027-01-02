@@ -103,4 +103,4 @@ await Unicorn.find({ weight: { $gt: 700 } });
 
 `deleteMany` deletes everyone who fits the filter. **`deleteMany({})` deletes everything.** Run the same filter with `find` first, so you can see who is about to go.
 
-Now do the quiz: open `quiz.ts` in this folder, then run `bun book5`.
+Now do the quiz: open `quiz.ts` in this folder, then run `bun quiz5`.

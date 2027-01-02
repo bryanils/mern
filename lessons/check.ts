@@ -40,6 +40,8 @@ function problem(got: any, { want, exact }: Question, agencyId: Types.ObjectId):
 
   if (exact) {
     if (isDeepStrictEqual(plain(got), plain(want))) return null;
+    const lacks = want && typeof want === 'object' && !Array.isArray(want) ? Object.keys(plain(want)).filter((k) => !(k in plain(got))) : [];
+    if (lacks.length) return [`this field is missing: ${lacks.join(', ')}`, `yours: ${sample(got)}`];
     if (!Array.isArray(want)) return [`yours:     ${sample(got)}`, `should be: ${sample(want)}`];
     if (got.length !== want.length) return [`found ${got.length}, should be ${want.length}`, `your first: ${sample(got[0])}`];
     const at = want.findIndex((w, i) => !isDeepStrictEqual(plain(got[i]), plain(w)));

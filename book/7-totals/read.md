@@ -131,4 +131,4 @@ In `$project`, `_id: 0` leaves it out, and `who: '$person.name'` makes a new fie
 
 Take out all the steps except the first and run it. Then put them back one at a time and look at what comes out.
 
-Now do the quiz: open `quiz.ts` in this folder, then run `bun book7`.
+Now do the quiz: open `quiz.ts` in this folder, then run `bun quiz7`.

@@ -1,5 +1,5 @@
-// Lesson 4: filters with a catch. Replace each `return null`, save, then
-// run: bun lesson4
+// Lesson 4: filters with a catch. Replace each `// your line here`, save,
+// then run: bun lesson4
 // New here: OR, two conditions on the same phone, dates, part of a word,
 // and comparing two fields.
 // Several of these have an obvious answer that is wrong. Read each
@@ -85,29 +85,57 @@ async function neverConsented(agencyId: Id): Promise<any> {
 async function landlineNoMiddle(agencyId: Id): Promise<any> {
   const recs = await Consumer.find({
     agencyId,
-    middleName: "Dale",
+    middleName: {$exists: false},
+    phones: {$elemMatch: 
+      {consent: true, type: "landline"}}
   }).lean();
-  return null;
+  return recs;
 }
 
 // 8. Accounts where nothing has been paid yet. The balance is still the
 //    original amount.
 async function nothingPaid(agencyId: Id): Promise<any> {
-  return null;
+  const recs = await Account.find({
+    agencyId,
+    $expr: 
+    {$eq: ["$balanceCents", "$originalCents"]}
+  }).lean();
+  console.log(recs);
+  return recs;
 }
 
 // 9. The three largest delinquent accounts where nothing has been paid
 //    yet, largest first. Return only accountNumber and balanceCents,
 //    without _id.
 async function stuckThree(agencyId: Id): Promise<any> {
-  return null;
+  const recs = await Account.find({
+    agencyId,
+    status: "delinquent",
+    $expr: 
+    {$eq: ["$balanceCents", "$originalCents"]}
+  })
+  .select("accountNumber balanceCents -_id")
+  .sort({balanceCents: -1})
+  .limit(3).lean();
+  return recs;
 }
 
 // 10. The full names of consumers we can text, leaving out anyone named
 //     Kim. Sort by last name, then by first name. Return a list of
 //     strings, like "Ana Brooks".
 async function callList(agencyId: Id): Promise<any> {
-  return null;
+  const recs = await Consumer.find({
+    agencyId,
+    firstName: {$ne: "Kim"},
+    lastName: {$ne: "Kim"},
+    phones: {$elemMatch: {type: "mobile", consent: true}}
+  })
+  .select("firstName lastName -_id")
+  .sort({lastName: 1})
+  .sort({firstName: 1})
+  .lean();
+  const names = recs.map((x) => `${x.firstName} ${x. lastName}`);
+  return names;
 }
 
 void runLesson(

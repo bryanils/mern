@@ -126,4 +126,4 @@ await Order.find({ 'items.price': { $lte: 22 } });
 2. Do you want **at least one item that is not** something? `$elemMatch`.
 3. Anything else? The dot.
 
-Now do the quiz: open `quiz.ts` in this folder, then run `bun book3`.
+Now do the quiz: open `quiz.ts` in this folder, then run `bun quiz3`.
